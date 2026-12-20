@@ -84,8 +84,13 @@ Options:
   -c, --check          run the test-suite ('make check') after building
   -p, --prefix DIR     install prefix (skips the location question)
   -j, --jobs N         parallel make jobs (default: number of CPUs)
-  -v, --verbose        show full configure/make output instead of setup.log
+  -d, --detail         show all build detail logs (full configure/make output)
+                       instead of the default progress bar; -v/--verbose also work
   -h, --help           show this help
+
+By default each stage shows a progress bar and ends with a success or failure
+report; the full output is kept in setup.log. If a stage fails, the last lines
+of the log are printed.
 
 Environment: NO_COLOR=1 disables colors, CC / CFLAGS are passed to configure.
 USAGE
@@ -109,20 +114,120 @@ ask() {
     done
 }
 
-# run_logged "description" cmd...  (output goes to setup.log unless --verbose)
+# ----------------------------- progress bar ---------------------------------
+
+CURSOR_HIDDEN=0
+cursor_show() { [ "$CURSOR_HIDDEN" = 1 ] && printf '\033[?25h' && CURSOR_HIDDEN=0; return 0; }
+cursor_hide() { printf '\033[?25l'; CURSOR_HIDDEN=1; }
+CHILD_PID=
+on_interrupt() {
+    [ -n "$CHILD_PID" ] && kill "$CHILD_PID" 2>/dev/null
+    cursor_show
+    printf '\r\033[K%s err%s interrupted\n' "$C_R" "$C_0" >&2
+    exit 130
+}
+trap cursor_show EXIT
+trap on_interrupt INT TERM
+
+# Interactive progress bars need a real terminal; otherwise print plain lines.
+if [ -t 1 ] && [ "${TERM:-dumb}" != dumb ]; then FANCY=1; else FANCY=0; fi
+
+# Rough number of objects `make` will compile, used to scale the compile bar.
+count_make_objects() {
+    local n=0 f
+    for f in src/*.c src/jpeg-6b-steg/j*.c; do [ -f "$f" ] && n=$((n + 1)); done
+    echo $((n > 0 ? n : 60))
+}
+
+# bar PERCENT WIDTH -> prints [#####-----]
+bar() {
+    local pct=$1 w=$2 fill i out=
+    fill=$((pct * w / 100))
+    for ((i = 0; i < w; i++)); do
+        if [ "$i" -lt "$fill" ]; then out="$out#"; else out="$out-"; fi
+    done
+    printf '%s' "$out"
+}
+
+# stage_percent KIND LOG_OFFSET -> 0..99 estimate of how far a stage is
+stage_percent() {
+    local kind=$1 off=$2 n pct
+    case "$kind" in
+        make)
+            n=$(tail -c +$((off + 1)) "$LOG_FILE" 2>/dev/null | grep -c -- ' -c ')
+            pct=$((n * 100 / OBJ_TOTAL)) ;;
+        *)
+            # configure / autoreconf / check / install: count output lines and
+            # ease towards 100 so the bar always moves but never claims "done".
+            n=$(tail -c +$((off + 1)) "$LOG_FILE" 2>/dev/null | wc -l)
+            pct=$((n * 100 / (n + ${STAGE_K:-40}))) ;;
+    esac
+    [ "$pct" -gt 99 ] && pct=99
+    echo "$pct"
+}
+
+# run_logged "description" [kind] cmd...
+#   kind is one of: make, generic (default). Without --detail the output goes
+#   to setup.log while a progress bar is drawn; with --detail it is shown (and
+#   also appended to setup.log).
+STAGE_RESULT_RC=0
 run_logged() {
-    local desc=$1; shift
-    step "$desc"
-    if [ "$VERBOSE" = 1 ]; then
-        "$@" || die "'$*' failed"
-    else
-        printf '\n$ %s\n' "$*" >>"$LOG_FILE"
-        if ! "$@" >>"$LOG_FILE" 2>&1; then
-            echo "--- last lines of $LOG_FILE ---" >&2
-            tail -n 25 "$LOG_FILE" >&2
+    local desc=$1 kind=generic start off pct spin='|/-\' i=0 rc t0 secs width=30
+    shift
+    case "${1:-}" in make|generic) kind=$1; shift ;; esac
+
+    printf '\n$ %s\n' "$*" >>"$LOG_FILE"
+
+    if [ "$DETAIL" = 1 ]; then
+        step "$desc"
+        "$@" 2>&1 | tee -a "$LOG_FILE"
+        rc=${PIPESTATUS[0]}
+        if [ "$rc" -ne 0 ]; then
+            printf '%s FAIL%s %s (exit %s)\n' "$C_R" "$C_0" "$desc" "$rc" >&2
             die "'$*' failed (full log: $LOG_FILE)"
         fi
+        ok "$desc"
+        return 0
     fi
+
+    off=$(wc -c <"$LOG_FILE")
+    t0=$SECONDS
+    "$@" >>"$LOG_FILE" 2>&1 &
+    CHILD_PID=$!
+
+    if [ "$FANCY" = 1 ]; then
+        cursor_hide
+        while kill -0 "$CHILD_PID" 2>/dev/null; do
+            pct=$(stage_percent "$kind" "$off")
+            printf '\r\033[K %s%c%s [%s%s%s] %3d%%  %s %s(%ss)%s' \
+                "$C_C" "${spin:i%4:1}" "$C_0" "$C_G" "$(bar "$pct" "$width")" "$C_0" \
+                "$pct" "$desc" "$C_D" "$((SECONDS - t0))" "$C_0"
+            i=$((i + 1))
+            sleep 0.1
+        done
+    else
+        printf '... %s\n' "$desc"
+    fi
+    wait "$CHILD_PID"; rc=$?
+    CHILD_PID=
+    secs=$((SECONDS - t0))
+
+    if [ "$rc" -eq 0 ]; then
+        if [ "$FANCY" = 1 ]; then
+            printf '\r\033[K %s%s%s [%s%s%s] 100%%  %s %s(%ss)%s\n' \
+                "$C_G" "+" "$C_0" "$C_G" "$(bar 100 "$width")" "$C_0" "$desc" "$C_D" "$secs" "$C_0"
+            cursor_show
+        else
+            printf '    done: %s (%ss)\n' "$desc" "$secs"
+        fi
+        return 0
+    fi
+
+    [ "$FANCY" = 1 ] && { printf '\r\033[K %sx%s [%s%s%s] FAILED  %s\n' \
+        "$C_R" "$C_0" "$C_R" "$(bar 0 "$width")" "$C_0" "$desc"; cursor_show; }
+    echo "--- last lines of $LOG_FILE ---" >&2
+    tail -n 25 "$LOG_FILE" >&2
+    die "$desc failed (exit $rc) - full log: $LOG_FILE  (re-run with --detail to watch it live)"
 }
 
 is_termux() { [ -n "${TERMUX_VERSION:-}" ] || [ -d /data/data/com.termux/files/usr ]; }
@@ -145,7 +250,7 @@ num_cpus() {
 
 # ------------------------------ arguments -----------------------------------
 
-ASSUME_YES=0; NO_INSTALL=0; RUN_CHECK=0; VERBOSE=0
+ASSUME_YES=0; NO_INSTALL=0; RUN_CHECK=0; DETAIL=0
 PREFIX_ARG=; JOBS=; COMMAND=build
 
 while [ $# -gt 0 ]; do
@@ -153,12 +258,14 @@ while [ $# -gt 0 ]; do
         -y|--yes)        ASSUME_YES=1 ;;
         -n|--no-install) NO_INSTALL=1 ;;
         -c|--check)      RUN_CHECK=1 ;;
-        -v|--verbose)    VERBOSE=1 ;;
+        -d|--detail|-v|--verbose) DETAIL=1 ;;
         -p|--prefix)     [ $# -ge 2 ] || die "$1 needs a directory"; PREFIX_ARG=$2; shift ;;
         --prefix=*)      PREFIX_ARG=${1#*=} ;;
         -j|--jobs)       [ $# -ge 2 ] || die "$1 needs a number"; JOBS=$2; shift ;;
         --jobs=*)        JOBS=${1#*=} ;;
+        -j[0-9]*)        JOBS=${1#-j} ;;
         -h|--help)       usage; exit 0 ;;
+        '#'*)            break ;;   # a pasted shell comment (zsh doesn't ignore '#' interactively)
         clean)           COMMAND=clean ;;
         uninstall)       COMMAND=uninstall ;;
         build)           COMMAND=build ;;
@@ -215,7 +322,11 @@ esac
 # ------------------------------- build --------------------------------------
 
 : >"$LOG_FILE"
-printf '%sLarpGuess setup%s  %s(log: setup.log)%s\n\n' "$C_B" "$C_0" "$C_D" "$C_0"
+if [ "$DETAIL" = 1 ]; then
+    printf '%sLarpGuess setup%s  %s(detail mode; log also saved to setup.log)%s\n\n' "$C_B" "$C_0" "$C_D" "$C_0"
+else
+    printf '%sLarpGuess setup%s  %s(log: setup.log, use -d to see full detail)%s\n\n' "$C_B" "$C_0" "$C_D" "$C_0"
+fi
 
 step "Checking build tools"
 missing=
@@ -245,17 +356,18 @@ fi
 ok "tools found"
 
 if [ "$need_autoreconf" = 1 ]; then
-    run_logged "Generating configure (autoreconf -i)" autoreconf -i
+    STAGE_K=30 run_logged "Generating configure (autoreconf -i)" autoreconf -i
 fi
 
-run_logged "Configuring" ./configure
-run_logged "Compiling (make -j$JOBS)" make -j"$JOBS"
+STAGE_K=60 run_logged "Configuring" ./configure
+OBJ_TOTAL=$(count_make_objects)
+run_logged "Compiling (make -j$JOBS)" make make -j"$JOBS"
 [ -x src/larpguess ] || die "build finished but src/larpguess is missing"
-ok "built $(src/larpguess --version 2>&1 | grep -m1 -i larpguess || echo larpguess)"
+ok "build successful: $(src/larpguess --version 2>&1 | grep -m1 -i larpguess || echo larpguess)"
 
 if [ "$RUN_CHECK" = 1 ]; then
-    run_logged "Running tests (make check)" make check
-    ok "tests passed"
+    STAGE_K=25 run_logged "Running tests (make check)" generic make check
+    ok "tests successful"
 fi
 
 # ------------------------------- install ------------------------------------
@@ -304,16 +416,12 @@ case "$prefix" in /*) ;; *) prefix="$PWD/$prefix" ;; esac
 sudo_cmd=$(priv_cmd "$prefix/bin") || die "$prefix is not writable and sudo is not available; choose another prefix"
 [ -n "$sudo_cmd" ] && info "$prefix needs elevated rights, using sudo"
 
-step "Installing to $prefix"
-if [ "$VERBOSE" = 1 ]; then
-    $sudo_cmd make install prefix="$prefix" || die "make install failed"
-else
-    $sudo_cmd make install prefix="$prefix" >>"$LOG_FILE" 2>&1 \
-        || { tail -n 25 "$LOG_FILE" >&2; die "make install failed (log: $LOG_FILE)"; }
-fi
+# let sudo ask for the password before the progress bar takes over the line
+[ -n "$sudo_cmd" ] && { sudo -v || die "could not get elevated rights"; }
+run_logged "Installing to $prefix" generic $sudo_cmd make install prefix="$prefix"
 echo "$prefix" >"$PREFIX_FILE"
 bindir="$prefix/bin"
-ok "installed: $bindir/larpguess, larpguess-histogram, seek_script"
+ok "install successful: $bindir/larpguess, larpguess-histogram, seek_script"
 
 # PATH handling
 case ":$PATH:" in

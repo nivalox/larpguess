@@ -144,7 +144,7 @@ What it does, step by step:
    `configure.ac` is newer.
 3. **Configures and compiles** with parallel make. Output goes to `setup.log`
    so the screen stays readable; if a step fails, the last lines of the log are
-   shown. Use `--verbose` to watch everything live.
+   shown. Use `-d`/`--detail` to watch everything live.
 4. **Optionally runs the tests** (`--check`).
 5. **Asks whether to install `larpguess` as a real terminal command.** If you
    say yes you pick where it goes:
@@ -172,7 +172,7 @@ Installed files: `larpguess`, `larpguess-histogram`, `seek_script` (in
 | `-c`, `--check` | Run `make check` after building. |
 | `-p`, `--prefix DIR` | Install prefix (skips the location question). |
 | `-j`, `--jobs N` | Parallel make jobs (default: number of CPUs). |
-| `-v`, `--verbose` | Print configure/make output instead of logging it. |
+| `-d`, `--detail` | Show all build detail logs live instead of the progress bar (`-v`, `--verbose` still work). |
 | `clean` | Remove generated autotools files (only valid before `./configure` has been run; otherwise use `make distclean`). |
 | `uninstall` | Remove what this script installed (remembers the prefix in `.larpguess-prefix`). |
 | `-h`, `--help` | Show help. |
@@ -446,7 +446,7 @@ Read this before relying on LarpGuess for anything important.
 | --- | --- |
 | `setup.sh: bash is required` | Install bash (`pkg install bash`, `apt install bash`), then re-run. |
 | `missing: autoreconf automake autoconf` | Install them as printed by the script, e.g. `pkg install autoconf automake libtool` on Termux. |
-| Build fails | Open `setup.log` (or re-run with `./setup.sh -v`). Include its last lines when reporting a bug. |
+| Build fails | Open `setup.log` (or re-run with `./setup.sh -d`). Include its last lines when reporting a bug. |
 | `larpguess: command not found` after install | The install directory is not on `PATH`. Run `source ~/.bashrc`, open a new terminal, or add `export PATH="$HOME/.local/bin:$PATH"`. |
 | `Unknown data type` | The file extension is not `.jpg`, `.ppm` or `.pnm`. Rename `.jpeg` to `.jpg`. |
 | Message too large / `Failed to find embedding` | Use a bigger or noisier image, a higher `-p` quality, a smaller (compressed) message, or `--no-foil`. |

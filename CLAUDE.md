@@ -22,7 +22,7 @@ src/larpguess --help
 
 `setup.sh` replaced `autogen.sh`. It re-execs itself under bash when started with `sh`, so
 its first lines must stay POSIX-sh compatible; everything after may use bash features. It logs
-to `setup.log` (git-ignored) unless `-v` is given. Plain `autoreconf -i && ./configure && make`
+to `setup.log` (git-ignored) and shows a progress bar per stage; `-d`/`--detail` (alias `-v`) streams the full output instead. Plain `autoreconf -i && ./configure && make`
 still works.
 
 - Needs: a C compiler, `make`, `autoconf`, `automake`. CI (`.github/workflows/full-check.yml`)
