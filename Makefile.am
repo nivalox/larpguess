@@ -10,7 +10,7 @@ SUBDIRS = src tests
 
 man_MANS = man/larpguess.1 man/seek_script.1
 
-EXTRA_DIST = build-windows.cmd windows/config.h windows/run-tests.cmd
+EXTRA_DIST = version.txt build-windows.cmd windows/config.h windows/run-tests.cmd
 
 distclean-local:
 	rm -f setup.log .larpguess-prefix

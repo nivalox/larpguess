@@ -48,6 +48,22 @@ if not "%RC%"=="0" (
     )
 )
 
+echo.
+echo == signatures
+"%L%" selftest >nul 2>&1 && (echo ok   crypto self-test) || call :fail "crypto self-test"
+"%L%" keygen win-alice >nul 2>&1 || call :fail "keygen alice"
+"%L%" keygen win-bob >nul 2>&1 || call :fail "keygen bob"
+"%L%" -k %KEY% -d message.txt --signature=Alice --sign win-alice.key test.png win-sig.png >nul 2>&1 || call :fail "embed signed"
+"%L%" -k %KEY% --verify win-alice.pub -r win-sig.png win-sigmsg.txt >nul 2>win-sigerr.txt && (
+    findstr /c:"inside of the image" win-sigmsg.txt >nul && findstr /c:"Stamp: Alice" win-sigerr.txt >nul && (echo ok   sign and verify) || call :fail "signed message or stamp lost"
+) || call :fail "verify with the right key"
+del /q win-sigmsg.txt 2>nul
+"%L%" -k %KEY% --verify win-bob.pub -r win-sig.png win-sigmsg.txt >nul 2>&1 && call :fail "wrong key accepted"
+if exist win-sigmsg.txt call :fail "message written despite failed verification"
+"%L%" -k %KEY% --signature test.png win-stamp.png >nul 2>&1 || call :fail "stamp only"
+"%L%" -k %KEY% -r win-stamp.png win-stampmsg.txt >nul 2>win-stamperr.txt
+findstr /c:"Stamp: larpguess" win-stamperr.txt >nul && (echo ok   stamp only) || call :fail "default stamp"
+
 del /q win-* 2>nul
 if "%FAILED%"=="0" (echo. & echo ALL WINDOWS TESTS PASSED) else (echo. & echo %FAILED% TEST^(S^) FAILED)
 exit /b %FAILED%

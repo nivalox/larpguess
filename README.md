@@ -14,7 +14,7 @@
 3. [Installation](#installation)
    - [setup.sh](#setupsh-recommended) / [options](#setupsh-options) / [Termux](#termux-android) / [Windows](#windows-native) / [manual build](#manual-build) / [uninstall](#uninstalling)
 4. [Usage](#usage)
-   - [Hide and extract](#hide-and-extract-a-message) / [Passphrases](#passphrases) / [Formats and capacity](#supported-formats-and-capacity) / [JPEG quality](#jpeg-quality) / [Two messages](#two-messages-plausible-deniability) / [Interactive menu](#interactive-menu) / [Scripting](#scripting-and-color)
+   - [Hide and extract](#hide-and-extract-a-message) / [Passphrases](#passphrases) / [Formats and capacity](#supported-formats-and-capacity) / [JPEG quality](#jpeg-quality) / [Two messages](#two-messages-plausible-deniability) / [Stamps and signatures](#stamps-and-signatures) / [Interactive menu](#interactive-menu) / [Scripting](#scripting-and-color)
 5. [Option reference](#option-reference)
 6. [Recipes](#recipes)
 7. [Helper programs](#helper-programs)
@@ -374,6 +374,47 @@ output is not a terminal the menu is not shown, so scripts are unaffected.
 - Exit status is non-zero on errors (bad key format, missing file, message too
   large, ...), so `larpguess ... || handle_error` works.
 
+## Stamps and signatures
+
+LarpGuess can hide a small **stamp** and an **Ed25519 signature** together with
+your message. Both travel inside the same keyed bit stream as the message, so
+they are only readable with the passphrase, and a message hidden without these
+options is exactly what it always was. The cryptography is built in (no
+OpenSSL/GnuPG needed, identical on Windows, Linux and Termux).
+
+```sh
+larpguess keygen alice                       # alice.key (secret), alice.pub (public)
+
+# stamp only: tag an image with "larpguess" or your own text (needs the =)
+larpguess -k pass --signature cover.png out.png
+larpguess -k pass --signature="(c) Alice 2026" cover.png out.png
+
+# sign the message (stamp optional)
+larpguess -k pass -d msg.txt --sign alice.key --signature=Alice cover.png out.png
+larpguess hide --sign alice.key secret.txt cover.png out.png   # short form
+
+# read: shows the stamp and checks the signature
+larpguess -k pass -r out.png msg.txt
+larpguess -k pass --verify alice.pub -r out.png msg.txt        # pin the signer
+```
+
+- The signature covers the stamp and the message. If it does not verify, the
+  message is **not written** and the exit status is 3.
+- Without `--verify`, the key inside the image is used and its fingerprint is
+  printed; compare it with the one `keygen` showed to know who signed. With
+  `--verify <pub>`, any other key, or no signature, is rejected.
+- `keygen` never overwrites existing keys. Keep `*.key` private (it is created
+  with owner-only permissions on Unix); share the `*.pub`.
+- The stamp is at most 200 bytes. Message + stamp + signature must stay under
+  64 KiB, and the trailer costs 6 bytes for a stamp, 102 bytes for a signature
+  (the public key is embedded so anyone can check integrity).
+- Only the first message (`-d`) is signed, not the `-D` second one.
+- `hide --signature <cover> <out>` (two image arguments) is a stamp without a
+  message text.
+- A signature proves the hidden message is unchanged and came from the holder
+  of the key; it does not prove who owns the image. Anyone who can read the
+  message (they know the passphrase) can also re-embed it unsigned.
+
 ## Option reference
 
 Capital-letter options configure the second message.
@@ -394,6 +435,10 @@ Capital-letter options configure the second message.
 | `-m` | `--mark` | Mark pixels that were modified (to visualise changes) |
 | `-t` | `--stats` | Print statistics on redundant bit usage; repeat for more detail |
 | `-F[+-]` | `--no-foil` | Statistical steganalysis foiling; on by default, `-F-` / `--no-foil` turns it off |
+| | `--signature[=TEXT]` | Hide a stamp (default `larpguess`) next to the message (write `=TEXT`, no space) |
+| | `--sign <key file>` | Sign the hidden message with a secret key (Ed25519) |
+| | `--verify <pub file>` | When reading: only accept a valid signature by this key |
+| | `keygen <name>` / `selftest` | Make `<name>.key` + `<name>.pub`; run the built-in crypto known-answer tests |
 | `-M` | `--menu` | Interactive menu |
 | | `--color[=auto\|always\|never]`, `--no-color` | Color control |
 | `-V` | `--version` | Print version |
@@ -508,7 +553,7 @@ make check          # or: ./setup.sh -c
 ```
 
 The suite embeds `tests/message.txt` into the sample JPG, PNG, PNM and PPM images (the PNG fixtures come from `tests/make_png_fixtures.py`),
-extracts it and checks the text, and tests `seek_script`. CI runs a full build,
+extracts it and checks the text, tests stamps/signatures (`tests/sign.sh`, plus an RFC 8032 known-answer self-test via `larpguess selftest`), and tests `seek_script`. CI runs a full build,
 install, uninstall and test cycle on every push (`.github/workflows/full-check.yml`).
 
 If you change the embedding code, also verify that the output is
@@ -524,6 +569,7 @@ Source layout:
 | `src/larpguess.c` | main program, embed/retrieve, option parsing |
 | `src/ui.c` | colors, status lines, interactive menu |
 | `src/jpg.c`, `src/pnm.c`, `src/png.c` | carrier handlers (`png.c` has its own inflate/deflate) |
+| `src/sig.c`, `src/ed25519.c` | stamp/signature trailer, key files; self-contained SHA-512 + Ed25519 |
 | `src/compat.c`, `src/getopt_compat.c`, `windows/` | Windows portability layer, `getopt_long` for MSVC, hand-written `config.h` |
 | `build-windows.cmd` | native Windows build (no autotools) |
 | `src/iterator.c`, `src/arc.c`, `src/golay.c`, `src/md5.c` | bit selection, key stream, error correction, hashing |

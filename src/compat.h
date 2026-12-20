@@ -93,6 +93,8 @@ const char *lg_basename(const char *path);
 /* Temporary files */
 FILE *lg_tmpfile(void);
 int   lg_make_temp(char *path, size_t n, const char *prefix);
+int   lg_random(void *buf, size_t n);		/* CSPRNG, 0 = ok */
+FILE *lg_create_private(const char *path);	/* new file, 0600, fails if it exists */
 
 /* Environment */
 int  lg_setenv(const char *name, const char *value);

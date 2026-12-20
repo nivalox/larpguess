@@ -2,8 +2,8 @@
  * config.h for the native Windows build (build-windows.cmd).
  *
  * Autoconf does not run on plain Windows, so this is the hand-written
- * equivalent of what configure would produce there. VERSION is deliberately
- * not defined: larpguess.c falls back to its built-in version string.
+ * equivalent of what configure would produce there. The version is read from
+ * version.txt by build-windows.cmd.
  *
  * This file is under the same license as the rest of the project.
  */
@@ -15,5 +15,8 @@
 #define HAVE_SNPRINTF 1
 /* no mmap on Windows: files are read with stdio */
 /* #undef HAVE_MMAP */
+
+/* VERSION comes from version.txt: build-windows.cmd writes build\version.h */
+#include "version.h"
 
 #endif /* LARPGUESS_WINDOWS_CONFIG_H */

@@ -16,7 +16,7 @@ and an interactive menu. Written in C, built with GNU autotools.
 ./setup.sh -n -c          # build only + run tests (no install prompt)
 ./setup.sh -y -p DIR      # unattended install to DIR
 ./setup.sh uninstall      # remove what setup.sh installed
-make check                # runs tests/*.sh (jpg, png, pnm, ppm round-trips + seek_script)
+make check                # runs tests/*.sh (jpg, png, pnm, ppm round-trips, sign.sh, seek_script)
 src/larpguess --help
 src/larpguess hide|read|scan ...   # command words handled in main() (parse_verb); classic -d/-r still work
 ```
@@ -48,6 +48,7 @@ still works.
 | `src/jpg.c/.h` | JPEG carrier handler (DCT coefficients, statistics preservation) |
 | `src/pnm.c/.h` | PNM/PPM carrier handler |
 | `src/png.c/.h` | PNG carrier handler; self-contained inflate/deflate, reuses the PNM bit functions |
+| `src/sig.c/.h`, `src/ed25519.c/.h` | hidden stamp + Ed25519 signature trailer appended to the message before embedding (`LGS1` magic at the end; absent unless --signature/--sign is used); self-contained SHA-512/Ed25519, verified against RFC 8032 by `larpguess selftest` and against Python `cryptography` |
 | `src/compat.c/.h` | all POSIX/Windows differences (`lg_*`); `windows.h` is only included here because it clashes with libjpeg's `boolean`/`INT32` |
 | `build-windows.cmd`, `windows/` | native Windows build and tests (no autotools); needs `LARP_NEED_GETOPT` only for MSVC |
 | `src/iterator.c/.h` | Seeded bit iterator that picks which bits to modify |

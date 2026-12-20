@@ -41,6 +41,26 @@ The following command line options, when specified as capital letters,
 indicate options for the second message.
 .TP
 .B
+\fB--signature\fP[=TEXT]
+Hide a small stamp (default "larpguess") together with the message.
+Write the text as \fB--signature=TEXT\fP. Without \fB-d\fP, only the stamp is hidden.
+.TP
+.B
+\fB--sign\fP <keyfile>
+Sign the hidden message with an Ed25519 secret key (built in, see
+\fBkeygen\fP). The stamp and signature are readable only with the key.
+.TP
+.B
+\fB--verify\fP <pubfile>
+When extracting, require a valid signature by this public key; otherwise
+nothing is written and the exit status is 3.
+.TP
+.B
+\fBkeygen\fP <name>
+Create <name>.key (secret) and <name>.pub (public). \fBselftest\fP runs the
+built-in SHA-512/Ed25519 known-answer tests.
+.TP
+.B
 \fB-F\fP [+-]
 Specifies that LarpGuess should preserve statistics based on
 frequency counts. As a result, no statistical test that is

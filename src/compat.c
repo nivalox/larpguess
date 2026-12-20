@@ -10,9 +10,13 @@
 # include <windows.h>
 # include <io.h>
 # include <fcntl.h>
+# include <sys/stat.h>
 # include <process.h>
 #else
 # include <sys/wait.h>
+# include <fcntl.h>
+# include <sys/stat.h>
+# include <unistd.h>
 # include <termios.h>
 #endif
 
@@ -270,6 +274,28 @@ lg_exec(const char *exe, char *const argv[])
 	exit(r);
 }
 
+
+/* ---- secure random bytes / private key files ---- */
+#ifdef _MSC_VER
+# pragma comment(lib, "advapi32.lib")
+#endif
+BOOLEAN NTAPI SystemFunction036(PVOID buf, ULONG len);	/* RtlGenRandom */
+
+int
+lg_random(void *buf, size_t n)
+{
+	return SystemFunction036(buf, (ULONG)n) ? 0 : -1;
+}
+
+FILE *
+lg_create_private(const char *path)
+{
+	int fd = _open(path, _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY,
+	    _S_IREAD | _S_IWRITE);
+
+	return fd < 0 ? NULL : _fdopen(fd, "wb");
+}
+
 #else /* !_WIN32 */
 
 /* ------------------------------------------------------------------ */
@@ -390,6 +416,28 @@ int
 lg_exec(const char *exe, char *const argv[])
 {
 	return execvp(exe, argv);
+}
+
+/* ---- secure random bytes / private key files ---- */
+int
+lg_random(void *buf, size_t n)
+{
+	FILE *f = fopen("/dev/urandom", "rb");
+	size_t got;
+
+	if (f == NULL)
+		return -1;
+	got = fread(buf, 1, n, f);
+	fclose(f);
+	return got == n ? 0 : -1;
+}
+
+FILE *
+lg_create_private(const char *path)
+{
+	int fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+
+	return fd < 0 ? NULL : fdopen(fd, "wb");
 }
 
 #endif /* _WIN32 */

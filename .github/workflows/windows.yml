@@ -16,6 +16,10 @@ jobs:
     - name: test
       shell: cmd
       run: windows\run-tests.cmd
+    - uses: actions/upload-artifact@v4
+      with:
+        name: larpguess-windows-msvc
+        path: build/larpguess.exe
 
   mingw:
     runs-on: windows-latest
@@ -32,3 +36,7 @@ jobs:
       run: cmd //c "build-windows.cmd gcc"
     - name: test
       run: cmd //c "windows\\run-tests.cmd"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: larpguess-windows-mingw
+        path: build/larpguess.exe

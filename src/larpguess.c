@@ -76,6 +76,7 @@
 #include "png.h"
 #include "iterator.h"
 #include "ui.h"
+#include "sig.h"
 
 #if defined(_WIN32) && defined(__MINGW32__)
 /* cmd.exe and PowerShell do not expand *.jpg: let the C runtime do it */
@@ -841,10 +842,11 @@ munmap_file(u_char *data, int len)
 #ifdef VERSION
 #define LARP_VERSION VERSION
 #else
-#define LARP_VERSION "0.5"
+#define LARP_VERSION "unknown"
 #endif
 
-enum { OPT_COLOR = 256, OPT_NOCOLOR, OPT_NOFOIL };
+enum { OPT_COLOR = 256, OPT_NOCOLOR, OPT_NOFOIL, OPT_SIGNATURE, OPT_SIGN,
+       OPT_VERIFY, OPT_KEYGEN };
 
 /* set by `scan` for the copy of ourselves that examines one image */
 #define SCAN_ENV	"LARPGUESS_SCAN_CHILD"
@@ -872,6 +874,10 @@ static const struct option longopts[] = {
 	{ "mark",       no_argument,       NULL, 'm' },
 	{ "stats",      no_argument,       NULL, 't' },
 	{ "no-foil",    no_argument,       NULL, OPT_NOFOIL },
+	{ "signature",  optional_argument, NULL, OPT_SIGNATURE },
+	{ "sign",       required_argument, NULL, OPT_SIGN },
+	{ "verify",     required_argument, NULL, OPT_VERIFY },
+	{ "keygen",     required_argument, NULL, OPT_KEYGEN },
 	{ "fourier",    no_argument,       NULL, 'f' },
 	{ NULL, 0, NULL, 0 }
 };
@@ -894,7 +900,7 @@ help_opt(FILE *f, const char *flags, const char *desc)
 /* ---- friendly command words: hide / read / scan ---------------------- */
 
 enum { VERB_NONE = 0, VERB_HIDE, VERB_READ, VERB_SCAN, VERB_HELP,
-       VERB_VERSION, VERB_MENU };
+       VERB_VERSION, VERB_MENU, VERB_KEYGEN, VERB_SELFTEST };
 
 static int
 parse_verb(const char *w)
@@ -909,6 +915,8 @@ parse_verb(const char *w)
 		{ "probe", VERB_SCAN }, { "detect", VERB_SCAN },
 		{ "help", VERB_HELP },  { "version", VERB_VERSION },
 		{ "menu", VERB_MENU },
+		{ "keygen", VERB_KEYGEN },
+		{ "selftest", VERB_SELFTEST },
 	};
 	size_t i;
 
@@ -920,6 +928,8 @@ parse_verb(const char *w)
 
 /* temp file holding a literal message given to `hide`; removed at exit */
 static char tmp_msg_path[512];
+/* temp file holding message + stamp/signature trailer */
+static char tmp_sig_path[512];
 /* output file to remove again if the run fails half way */
 static char *cleanup_path;
 
@@ -928,6 +938,8 @@ at_exit_cleanup(void)
 {
 	if (tmp_msg_path[0] != '\0')
 		remove(tmp_msg_path);
+	if (tmp_sig_path[0] != '\0')
+		remove(tmp_sig_path);
 	if (cleanup_path != NULL)
 		remove(cleanup_path);
 }
@@ -1015,6 +1027,13 @@ print_help(FILE *f, const char *progname)
 	help_opt(f, "-K, --key2 <key>", "passphrase for the 2nd dataset");
 	help_opt(f, "-D, --data2 <file>", "2nd dataset (plausible deniability)");
 
+	ui_print(f, "\n{b}{yel}SIGNATURES{/} {dim}(built-in Ed25519, hidden together with the message){/}\n");
+	help_opt(f, "--signature[=TEXT]", "hide a stamp (default \"larpguess\") next to the message");
+	help_opt(f, "--sign <key file>", "sign the hidden message with a secret key");
+	help_opt(f, "--verify <pub file>", "on read: require a valid signature by this key");
+	help_opt(f, "keygen <name>", "make <name>.key (secret) and <name>.pub (public)");
+	help_opt(f, "selftest", "run the built-in crypto known-answer tests");
+
 	ui_print(f, "\n{b}{yel}TUNING{/}\n");
 	help_opt(f, "-e, --ecc / -E, --ecc2", "error correcting encoding (1st / 2nd)");
 	help_opt(f, "-s, --start <n>", "iteration start (-S, --start2: 2nd)");
@@ -1072,6 +1091,9 @@ main(int argc, char **argv)
 	int verb = VERB_NONE, doscan = 0, scan_child = 0, single_ok = 0;
 	int nfound = 0, scan_variant = 0, scan_variants = 1;
 	char defout[1024];
+	char *sig_text = NULL, *sign_path = NULL, *verify_path = NULL;
+	char *keygen_name = NULL;
+	int dosig = 0;
 	int scan_saved_fd = -1;
 	char **orig_argv;
 #ifdef FOURIER
@@ -1119,6 +1141,24 @@ main(int argc, char **argv)
 		case VERB_MENU:    domenu = 1; break;
 		case VERB_READ:    doretrieve = 1; single_ok = 1; break;
 		case VERB_SCAN:    doretrieve = 1; doscan = 1; break;
+		case VERB_SELFTEST: {
+			int bad = lgs_selftest();
+
+			if (bad) {
+				ui_err("crypto self-test FAILED (%d)\n", bad);
+				exit(1);
+			}
+			ui_print(stdout, "{grn}crypto self-test passed{/} {dim}(SHA-512, Ed25519 RFC 8032){/}\n");
+			exit(0);
+		}
+		case VERB_KEYGEN:
+			if (argc >= 2)
+				keygen_name = argv[1];
+			else {
+				ui_err("usage: %s keygen <name>\n", progname);
+				exit(1);
+			}
+			break;
 		}
 	}
 	atexit(at_exit_cleanup);
@@ -1149,6 +1189,19 @@ main(int argc, char **argv)
 		}
 		case OPT_NOCOLOR:
 			ui_set_mode(UI_COLOR_NEVER);
+			break;
+		case OPT_SIGNATURE:
+			dosig = 1;
+			sig_text = optarg;	/* NULL: default stamp */
+			break;
+		case OPT_SIGN:
+			sign_path = optarg;
+			break;
+		case OPT_VERIFY:
+			verify_path = optarg;
+			break;
+		case OPT_KEYGEN:
+			keygen_name = optarg;
 			break;
 		case OPT_NOFOIL:
 			foil = 0;
@@ -1225,11 +1278,30 @@ main(int argc, char **argv)
 		exit(0);
 	}
 
+	if (keygen_name != NULL) {
+		char fp[32];
+
+		if (lgs_keygen(keygen_name, fp, sizeof(fp)) != 0) {
+			ui_err("can't create the key pair '%s': %s\n", keygen_name,
+			    strerror(errno));
+			exit(1);
+		}
+		ui_print(stdout, "{grn}{b}created{/} %s.key {dim}(secret - keep it private){/}\n"
+		    "        %s.pub {dim}(public - share it){/}\n"
+		    "{b}fingerprint{/} %s\n", keygen_name, keygen_name, fp);
+		exit(0);
+	}
+
 	argc -= optind;
 	argv += optind;
 
 	if (verb == VERB_HIDE && !dohelp && !doversion && !domenu) {
-		if (data == NULL && argc >= 2 && argc <= 3) {
+		/* hide --signature <cover> <out>: a stamp, no message text */
+		int stamp_only = data == NULL && (dosig || sign_path != NULL) &&
+		    argc == 2 && get_handler(argv[0]) != NULL &&
+		    get_handler(argv[1]) != NULL;
+
+		if (data == NULL && !stamp_only && argc >= 2 && argc <= 3) {
 			/* hide <message|text> <cover> [out] */
 			FILE *probe = fopen(argv[0], "rb");
 
@@ -1262,6 +1334,59 @@ main(int argc, char **argv)
 			    "[output image]\n", progname);
 			exit(1);
 		}
+	}
+
+	if (!doretrieve && (dosig || sign_path != NULL)) {
+		unsigned char seed[ED_SEEDLEN], *msg = NULL, *payload;
+		unsigned char *mapped = NULL;
+		const char *err = NULL;
+		size_t plen;
+		int mlen = 0;
+		FILE *tf;
+
+		if (sign_path != NULL) {
+			int rc = lgs_load_secret(sign_path, seed);
+
+			if (rc != 0) {
+				ui_err(rc == -1 ? "can't open key file '%s': %s\n"
+				    : "'%s' is not a LarpGuess secret key%s\n",
+				    sign_path, rc == -1 ? strerror(errno) : "");
+				exit(1);
+			}
+		}
+		if (data != NULL) {
+			mmap_file((char *)data, &mapped, &mlen);
+			msg = mapped;
+		} else if (sign_path != NULL && !dosig) {
+			ui_err("nothing to sign: give a message with -d\n");
+			exit(1);
+		}
+		payload = lgs_build(msg, (size_t)mlen,
+		    dosig ? (sig_text ? sig_text : LGS_DEFAULT_STAMP) : NULL,
+		    sign_path ? seed : NULL, &plen, &err);
+		memset(seed, 0, sizeof(seed));
+		if (mapped != NULL)
+			munmap_file(mapped, mlen);
+		if (payload == NULL) {
+			ui_err("%s\n", err);
+			exit(1);
+		}
+		if (lg_make_temp(tmp_sig_path, sizeof(tmp_sig_path), "larpguess-sig") != 0) {
+			tmp_sig_path[0] = '\0';
+			ui_err("can't create a temporary file: %s\n", strerror(errno));
+			exit(1);
+		}
+		tf = fopen(tmp_sig_path, "wb");
+		if (tf == NULL || fwrite(payload, 1, plen, tf) != plen ||
+		    fclose(tf) != 0) {
+			ui_err("can't write the temporary payload file\n");
+			exit(1);
+		}
+		free(payload);
+		data = (u_char *)tmp_sig_path;
+		ui_print(stderr, "{cyn}Signature:{/} %s%s%s\n",
+		    dosig ? "stamp " : "", dosig ? (sig_text ? sig_text : LGS_DEFAULT_STAMP) : "",
+		    sign_path ? (dosig ? " + Ed25519 signature" : "Ed25519 signature") : "");
 	}
 
 	if (doscan) {
@@ -1554,6 +1679,49 @@ main(int argc, char **argv)
 		data = decode_data(encdata, &datalen, &tas, cfg1.flags);
 		free(encdata);
 
+		{
+			lgs_info si;
+			int signed_ = lgs_parse(data, (size_t)datalen, &si);
+			unsigned char want[ED_PUBLEN];
+			char fp[32];
+
+			if (verify_path != NULL) {
+				int rc = lgs_load_public(verify_path, want);
+
+				if (rc != 0) {
+					ui_err(rc == -1 ? "can't open key file '%s': %s\n"
+					    : "'%s' is not a LarpGuess public key%s\n",
+					    verify_path, rc == -1 ? strerror(errno) : "");
+					exit(1);
+				}
+			}
+			if (signed_ && si.has_stamp)
+				ui_print(stderr, "{cyn}Stamp:{/} %s\n", si.stamp);
+			if (signed_ && si.has_sig) {
+				lgs_fingerprint(si.pub, fp, sizeof(fp));
+				if (!si.valid) {
+					ui_err("BAD signature (key %s): the message was altered "
+					    "or the signature is forged\n", fp);
+					exit(3);
+				}
+				if (verify_path != NULL && memcmp(si.pub, want, ED_PUBLEN) != 0) {
+					ui_err("valid signature, but by key %s which is not %s\n",
+					    fp, verify_path);
+					exit(3);
+				}
+				if (verify_path != NULL)
+					ui_print(stderr, "{grn}{b}Signature valid{/} - signed by %s "
+					    "{dim}(matches %s){/}\n", fp, verify_path);
+				else
+					ui_print(stderr, "{grn}Signature valid{/} - signed by key %s "
+					    "{dim}(embedded key; use --verify <pub file> to pin the signer){/}\n", fp);
+			} else if (verify_path != NULL) {
+				ui_err("no signature found in the message\n");
+				exit(3);
+			}
+			if (signed_)
+				datalen = (int)si.msglen;
+		}
 		fwrite(data, datalen, sizeof(u_char), fout);
 		free(data);
 

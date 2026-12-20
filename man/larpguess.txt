@@ -108,3 +108,8 @@ ENVIRONMENT
 LONG OPTIONS
  Every option has a long form, see larpguess --help. Also available:
  --menu, --version, --color[=auto|always|never], --no-color, --no-foil.
+
+ --signature[=TEXT]   hide a stamp (default "larpguess") with the message
+ --sign <keyfile>     sign the hidden message (built-in Ed25519)
+ --verify <pubfile>   require a valid signature when extracting (exit 3 otherwise)
+ keygen <name>        create <name>.key and <name>.pub; selftest runs crypto tests.

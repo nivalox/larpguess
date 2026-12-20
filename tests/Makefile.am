@@ -3,13 +3,14 @@ TESTS = embed_extract_jpg.sh \
         embed_extract_pnm.sh \
         embed_extract_ppm.sh \
         embed_extract_png.sh \
+        sign.sh \
         test_seek.sh
 
 CLEANFILES =  alias-* \
               test-with-message.jpg \
               test-with-message.pnm \
               test-with-message.ppm \
-              png-out.* png-msg.txt
+              png-out.* png-msg.txt sig-*
 
 EXTRA_DIST = $(TESTS) message.txt test.jpg test.pnm test.ppm \
              test*.png make_png_fixtures.py

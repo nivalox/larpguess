@@ -22,6 +22,8 @@ larpguess_SOURCES = larpguess.c \
                    png.c png.h \
                    jpg.c jpg.h \
                    compat.c compat.h \
+                   ed25519.c ed25519.h \
+                   sig.c sig.h \
                    iterator.c iterator.h
 
 if MD5MISS

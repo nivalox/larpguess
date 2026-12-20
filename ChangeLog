@@ -6,6 +6,11 @@ Unreleased
    clang; windows/run-tests.cmd; GitHub workflow). POSIX-only code moved
    behind src/compat.c; `scan` now re-runs the program instead of fork().
  - Bundled getopt_long for MSVC.
+ - version.txt is now the single source of the version (configure and
+   build-windows.cmd read it); Windows CI uploads the built .exe files.
+ - Added --signature[=TEXT] (hidden stamp), built-in Ed25519 signing
+   (--sign, --verify, `keygen`, `selftest`); no external crypto library.
+   Messages hidden without these options are unchanged.
 
 OutGuess 0.4
 ------------
