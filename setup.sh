@@ -319,10 +319,16 @@ do_clean() {
 }
 
 # Writable? Otherwise try sudo. Prints the command prefix to use (maybe empty).
+# Every directory given is checked: /usr/local/bin can be writable while
+# /usr/local/share/man is not (GitHub runners), and a half install is worse
+# than asking for sudo.
 priv_cmd() {
-    local dir=$1
-    while [ ! -d "$dir" ] && [ "$dir" != / ]; do dir=$(dirname "$dir"); done
-    if [ -w "$dir" ]; then echo ""; return 0; fi
+    local dir need=0
+    for dir in "$@"; do
+        while [ ! -d "$dir" ] && [ "$dir" != / ]; do dir=$(dirname "$dir"); done
+        [ -w "$dir" ] || need=1
+    done
+    if [ "$need" = 0 ]; then echo ""; return 0; fi
     if [ "$(id -u)" = 0 ]; then echo ""; return 0; fi
     if command -v sudo >/dev/null 2>&1; then echo "sudo"; return 0; fi
     return 1
@@ -334,7 +340,7 @@ do_uninstall() {
     [ -z "$prefix" ] && [ -r "$PREFIX_FILE" ] && prefix=$(cat "$PREFIX_FILE")
     [ -n "$prefix" ] || die "unknown prefix; use: ./setup.sh uninstall --prefix DIR"
     local sudo_cmd
-    sudo_cmd=$(priv_cmd "$prefix/bin") || die "$prefix is not writable and sudo is missing"
+    sudo_cmd=$(priv_cmd "$prefix/bin" "$prefix/share/man/man1") || die "$prefix is not writable and sudo is missing"
     step "Removing LarpGuess from $prefix"
     $sudo_cmd make uninstall prefix="$prefix" || die "make uninstall failed"
     rm -f "$PREFIX_FILE"
@@ -441,7 +447,7 @@ if [ -z "$prefix" ]; then
 fi
 case "$prefix" in /*) ;; *) prefix="$PWD/$prefix" ;; esac
 
-sudo_cmd=$(priv_cmd "$prefix/bin") || die "$prefix is not writable and sudo is not available; choose another prefix"
+sudo_cmd=$(priv_cmd "$prefix/bin" "$prefix/share/man/man1") || die "$prefix is not writable and sudo is not available; choose another prefix"
 [ -n "$sudo_cmd" ] && info "$prefix needs elevated rights, using sudo"
 
 # let sudo ask for the password before the progress bar takes over the line

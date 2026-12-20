@@ -107,8 +107,10 @@ lg_tty_color(int fd)
 void
 lg_set_binary(FILE *f)
 {
-	fflush(f);
-	_setmode(_fileno(f), _O_BINARY);
+	if (f != stdin)		/* nothing to flush on input */
+		fflush(f);
+	if (_setmode(_fileno(f), _O_BINARY) == -1)
+		fprintf(stderr, "warning: could not switch to binary mode\n");
 }
 
 static DWORD saved_in_mode;
