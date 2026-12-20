@@ -1394,7 +1394,7 @@ main(int argc, char **argv)
 		init_golay();
 	}
 
-	ui_print(stderr, "{cyn}Reading{/} %s....\n", argv[0]);
+	ui_print(stderr, "{cyn}Reading{/} %s....\n", argc > 0 ? argv[0] : "(stdin)");
 	image = srch->read(fin);
 
 	if (extractonly) {
@@ -1539,7 +1539,7 @@ main(int argc, char **argv)
 				  image->img);
 #endif /* FOURIER */
 
-		ui_print(stderr, "{grn}Writing{/} %s....\n", argv[1]);
+		ui_print(stderr, "{grn}Writing{/} %s....\n", argc > 1 ? argv[1] : "(stdout)");
 		dsth->write(fout, image);
 	} else {
 		/* Initialize random data stream */
