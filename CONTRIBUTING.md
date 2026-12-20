@@ -1,6 +1,6 @@
 ## HOW TO CONTRIBUTE TO LARPGUESS DEVELOPMENT
 
-LarpGuess is available at https://github.com/resurrecting-open-source-projects/outguess
+LarpGuess is available at https://github.com/nivalox/larpguess
 
 If you are interested in contribute to LarpGuess development, please, follow the
 following steps:
