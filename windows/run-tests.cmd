@@ -33,13 +33,20 @@ rem 16-bit PNG must be refused
 "%L%" -k %KEY% -d message.txt test-16bit.png win-16.png >nul 2>&1 && call :fail "16-bit PNG was accepted"
 
 rem raw filter mode: PPM through stdin/stdout (binary pipes)
-"%L%" -k %KEY% -d message.txt <test.ppm >win-filter.ppm 2>win-err.txt
+"%L%" -k %KEY% -d message.txt <test.ppm >win-filter.ppm 2>win-err1.txt
 if errorlevel 1 (
     call :fail "stdin/stdout filter"
-    type win-err.txt
+    type win-err1.txt
 ) else (
-    "%L%" -k %KEY% -r win-filter.ppm win-filter.txt >nul 2>win-err.txt
-    findstr /c:"inside of the image" win-filter.txt >nul || (call :fail "filter output extraction" & type win-err.txt)
+    "%L%" -k %KEY% -r win-filter.ppm win-filter.txt >nul 2>win-err2.txt
+    findstr /c:"inside of the image" win-filter.txt >nul || (
+        call :fail "filter output extraction"
+        for %%S in (win-filter.ppm) do echo filter output was %%~zS bytes
+        echo --- embed stderr:
+        type win-err1.txt
+        echo --- extract stderr:
+        type win-err2.txt
+    )
 )
 
 del /q win-* 2>nul
