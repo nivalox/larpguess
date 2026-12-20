@@ -5,7 +5,7 @@ Guidance for Claude (and other AI assistants) working in this repository.
 ## What this is
 
 LarpGuess is a fork of [OutGuess](https://github.com/resurrecting-open-source-projects/outguess) 0.4,
-a universal steganography tool (PPM/PNM/JPEG carriers). It keeps OutGuess' embedding
+a universal steganography tool (PPM/PNM/PNG/JPEG carriers). It keeps OutGuess' embedding
 format and license, and adds C23 / modern-toolchain fixes, colored output, long options
 and an interactive menu. Written in C, built with GNU autotools.
 
@@ -16,7 +16,7 @@ and an interactive menu. Written in C, built with GNU autotools.
 ./setup.sh -n -c          # build only + run tests (no install prompt)
 ./setup.sh -y -p DIR      # unattended install to DIR
 ./setup.sh uninstall      # remove what setup.sh installed
-make check                # runs tests/*.sh (jpg, pnm, ppm round-trips + seek_script)
+make check                # runs tests/*.sh (jpg, png, pnm, ppm round-trips + seek_script)
 src/larpguess --help
 src/larpguess hide|read|scan ...   # command words handled in main() (parse_verb); classic -d/-r still work
 ```
@@ -47,6 +47,9 @@ still works.
 | `src/ui.c/.h` | Colors, status lines, interactive menu (fork addition) |
 | `src/jpg.c/.h` | JPEG carrier handler (DCT coefficients, statistics preservation) |
 | `src/pnm.c/.h` | PNM/PPM carrier handler |
+| `src/png.c/.h` | PNG carrier handler; self-contained inflate/deflate, reuses the PNM bit functions |
+| `src/compat.c/.h` | all POSIX/Windows differences (`lg_*`); `windows.h` is only included here because it clashes with libjpeg's `boolean`/`INT32` |
+| `build-windows.cmd`, `windows/` | native Windows build and tests (no autotools); needs `LARP_NEED_GETOPT` only for MSVC |
 | `src/iterator.c/.h` | Seeded bit iterator that picks which bits to modify |
 | `src/arc.c/.h` | ARC4 keystream, key derivation via MD5 |
 | `src/golay.c/.h` | Golay error-correcting code |

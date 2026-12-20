@@ -10,7 +10,7 @@ DESCRIPTION
  hidden information into the redundant bits of data sources. The nature of the
  data source is irrelevant to the core of LarpGuess. The program relies on data
  specific handlers that will extract redundant bits and write them back after
- modification. Currently only the PPM, PNM, and JPEG image formats are
+ modification. Currently only the PPM, PNM, PNG, and JPEG image formats are
  supported, although LarpGuess could use any kind of data, as long as a handler
  were provided.
 

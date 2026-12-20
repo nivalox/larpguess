@@ -1,0 +1,34 @@
+name: windows
+
+# Native Windows builds: no Cygwin, no WSL. Each job runs the same
+# build-windows.cmd a user would run, then windows\run-tests.cmd.
+on: [push, pull_request]
+
+jobs:
+  msvc:
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: ilammy/msvc-dev-cmd@v1
+    - name: build
+      shell: cmd
+      run: build-windows.cmd msvc
+    - name: test
+      shell: cmd
+      run: windows\run-tests.cmd
+
+  mingw:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: msys2/setup-msys2@v2
+      with:
+        msystem: UCRT64
+        install: mingw-w64-ucrt-x86_64-gcc
+    - name: build
+      run: cmd //c "build-windows.cmd gcc"
+    - name: test
+      run: cmd //c "windows\\run-tests.cmd"

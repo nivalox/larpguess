@@ -41,6 +41,8 @@
 #ifndef _ARC_H
 #define _ARC_H
 
+#include "compat.h"
+
 struct arc4_stream {
 	u_int8_t i;
 	u_int8_t j;

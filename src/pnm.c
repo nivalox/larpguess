@@ -283,5 +283,7 @@ void
 free_pnm(image *image)
 {
 	free(image->img);
+	free(image->alpha);
+	free(image->meta);
 	free(image);
 }

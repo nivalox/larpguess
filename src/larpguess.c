@@ -47,28 +47,40 @@
 
 #include <sys/types.h>
 #include <sys/stat.h>
+
+#include "config.h"
+
+#ifdef HAVE_MMAP
 #include <sys/mman.h>
-#include <netinet/in.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>
 #include <fcntl.h>
-#include <unistd.h>
 #include <math.h>
 #include <string.h>
-#include <getopt.h>
 #include <errno.h>
-#include <sys/wait.h>
 
-#include "config.h"
+#include "compat.h"
+#ifdef LARP_NEED_GETOPT
+#include "getopt_compat.h"	/* after the system headers: renames optarg etc. */
+#else
+#include <getopt.h>
+#endif
 
 #include "arc.h"
 #include "larpguess.h"
 #include "golay.h"
 #include "pnm.h"
 #include "jpg.h"
+#include "png.h"
 #include "iterator.h"
 #include "ui.h"
+
+#if defined(_WIN32) && defined(__MINGW32__)
+/* cmd.exe and PowerShell do not expand *.jpg: let the C runtime do it */
+int _dowildcard = -1;
+#endif
 
 #ifndef MAP_FAILED
 /* Some Linux systems are missing this */
@@ -97,7 +109,8 @@ int steg_stat;
 
 handler *handlers[] = {
 	&pnm_handler,
-	&jpg_handler
+	&jpg_handler,
+	&png_handler
 };
 
 /* Last resort when the extension is missing or unknown (.jpe, .jfif, no
@@ -105,7 +118,7 @@ handler *handlers[] = {
 static handler *
 sniff_handler(const char *path)
 {
-	unsigned char m[3];
+	unsigned char m[8];
 	size_t n;
 	FILE *f = fopen(path, "rb");
 
@@ -113,8 +126,10 @@ sniff_handler(const char *path)
 		return NULL;
 	n = fread(m, 1, sizeof(m), f);
 	fclose(f);
-	if (n == 3 && m[0] == 0xFF && m[1] == 0xD8 && m[2] == 0xFF)
+	if (n >= 3 && m[0] == 0xFF && m[1] == 0xD8 && m[2] == 0xFF)
 		return &jpg_handler;
+	if (n == 8 && memcmp(m, PNG_SIGNATURE, 8) == 0)
+		return &png_handler;
 	if (n >= 2 && m[0] == 'P' && m[1] >= '4' && m[1] <= '6')
 		return &pnm_handler;
 	return NULL;
@@ -761,9 +776,10 @@ do_embed(bitmap *bitmap, u_char *filename, char *key, u_int klen,
 void
 mmap_file(char *name, u_char **data, int *size)
 {
+	u_char *p;
+#ifdef HAVE_MMAP
 	int fd;
 	struct stat fs;
-	u_char *p;
 
 	if ((fd = open(name, O_RDONLY, 0)) == -1) {
 		fprintf(stderr, "Can not open %s\n", name);
@@ -775,22 +791,38 @@ mmap_file(char *name, u_char **data, int *size)
 		exit(1);
 	}
 
-#ifdef HAVE_MMAP
 	if ((p = mmap(NULL, fs.st_size, PROT_READ, MAP_SHARED, fd, 0)) == MAP_FAILED) {
 		perror("mmap");
 		exit(1);
 	}
-#else
-	p = checkedmalloc(fs.st_size);
-	if (read(fd, p, fs.st_size) != fs.st_size) {
-		perror("read");
-		exit(1);
-	}
-#endif /* HAVE_MMAP */
 	close(fd);
 
 	*data = p;
 	*size = fs.st_size;
+#else
+	/* no mmap (Windows, ...): read the whole file with stdio */
+	FILE *f;
+	long n;
+
+	if ((f = fopen(name, "rb")) == NULL) {
+		fprintf(stderr, "Can not open %s\n", name);
+		exit(1);
+	}
+	if (fseek(f, 0, SEEK_END) != 0 || (n = ftell(f)) < 0 ||
+	    fseek(f, 0, SEEK_SET) != 0) {
+		fprintf(stderr, "Can not determine the size of %s\n", name);
+		exit(1);
+	}
+	p = checkedmalloc(n > 0 ? (size_t)n : 1);
+	if (fread(p, 1, (size_t)n, f) != (size_t)n) {
+		perror("fread");
+		exit(1);
+	}
+	fclose(f);
+
+	*data = p;
+	*size = (int)n;
+#endif /* HAVE_MMAP */
 }
 
 void
@@ -813,6 +845,9 @@ munmap_file(u_char *data, int len)
 #endif
 
 enum { OPT_COLOR = 256, OPT_NOCOLOR, OPT_NOFOIL };
+
+/* set by `scan` for the copy of ourselves that examines one image */
+#define SCAN_ENV	"LARPGUESS_SCAN_CHILD"
 
 static const struct option longopts[] = {
 	{ "help",       no_argument,       NULL, 'h' },
@@ -884,7 +919,7 @@ parse_verb(const char *w)
 }
 
 /* temp file holding a literal message given to `hide`; removed at exit */
-static char tmp_msg_path[256];
+static char tmp_msg_path[512];
 /* output file to remove again if the run fails half way */
 static char *cleanup_path;
 
@@ -892,35 +927,29 @@ static void
 at_exit_cleanup(void)
 {
 	if (tmp_msg_path[0] != '\0')
-		unlink(tmp_msg_path);
+		remove(tmp_msg_path);
 	if (cleanup_path != NULL)
-		unlink(cleanup_path);
+		remove(cleanup_path);
 }
 
 /* `larpguess hide "some text" cover.jpg` -> use the text itself as message */
 static char *
 literal_message_file(const char *text)
 {
-	const char *dir = getenv("TMPDIR");
-	int fd;
+	FILE *f;
 	size_t len = strlen(text);
 
-	if (dir == NULL || *dir == '\0')
-		dir = "/tmp";
-	snprintf(tmp_msg_path, sizeof(tmp_msg_path), "%s/larpguess-msg-XXXXXX", dir);
-	fd = mkstemp(tmp_msg_path);
-	if (fd < 0) {
+	if (lg_make_temp(tmp_msg_path, sizeof(tmp_msg_path), "larpguess-msg") != 0) {
 		tmp_msg_path[0] = '\0';
 		ui_err("can't create a temporary file for the message: %s\n",
 		    strerror(errno));
 		exit(1);
 	}
-	if (write(fd, text, len) != (ssize_t)len) {
+	f = fopen(tmp_msg_path, "wb");
+	if (f == NULL || fwrite(text, 1, len, f) != len || fclose(f) != 0) {
 		ui_err("can't write the temporary message file\n");
-		close(fd);
 		exit(1);
 	}
-	close(fd);
 	return tmp_msg_path;
 }
 
@@ -960,11 +989,7 @@ print_preview(FILE *f, FILE *tmp, long size)
 void
 print_help(FILE *f, const char *progname)
 {
-	const char *prog = progname;
-	const char *slash = strrchr(progname, '/');
-
-	if (slash != NULL)
-		prog = slash + 1;
+	const char *prog = lg_basename(progname);
 
 	ui_banner(f);
 	print_version(f);
@@ -1048,12 +1073,19 @@ main(int argc, char **argv)
 	int nfound = 0, scan_variant = 0, scan_variants = 1;
 	char defout[1024];
 	int scan_saved_fd = -1;
+	char **orig_argv;
 #ifdef FOURIER
 	char dofourier = 0;
 #endif /* FOURIER */
 
 	progname = argv[0];
 	steg_stat = 0;
+	lg_term_init();
+
+	/* `scan` runs this program again for every image; keep the arguments
+	 * as they were typed (getopt reorders them below) */
+	orig_argv = checkedmalloc((argc + 1) * sizeof(*orig_argv));
+	memcpy(orig_argv, argv, (argc + 1) * sizeof(*orig_argv));
 
 	memset(&cfg1, 0, sizeof(cfg1));
 	memset(&cfg2, 0, sizeof(cfg2));
@@ -1062,13 +1094,10 @@ main(int argc, char **argv)
 	if (envkey != NULL && *envkey != '\0')
 		key = envkey;
 
-	if (argc == 1 && isatty(STDIN_FILENO) && isatty(STDERR_FILENO))
+	if (argc == 1 && lg_isatty(STDIN_FILENO) && lg_isatty(STDERR_FILENO))
 		domenu = 1;
 
-	if (strchr(argv[0], '/'))
-		cp = strrchr(argv[0], '/') + 1;
-	else
-		cp = argv[0];
+	cp = (char *)lg_basename(argv[0]);
 	if (!strcmp("larpguess-extract", cp)) {
 		extractonly = 1;
 		doretrieve = 1;
@@ -1192,7 +1221,7 @@ main(int argc, char **argv)
 		exit(0);
 	}
 	if (domenu) {
-		menu_run(progname);
+		menu_run(lg_self_path(progname));
 		exit(0);
 	}
 
@@ -1202,9 +1231,12 @@ main(int argc, char **argv)
 	if (verb == VERB_HIDE && !dohelp && !doversion && !domenu) {
 		if (data == NULL && argc >= 2 && argc <= 3) {
 			/* hide <message|text> <cover> [out] */
-			if (access(argv[0], R_OK) == 0)
+			FILE *probe = fopen(argv[0], "rb");
+
+			if (probe != NULL) {
+				fclose(probe);
 				data = (u_char *)argv[0];
-			else
+			} else
 				data = (u_char *)literal_message_file(argv[0]);
 			argv++;
 			argc--;
@@ -1212,9 +1244,9 @@ main(int argc, char **argv)
 		if (data != NULL && argc == 1) {
 			/* hide <cover>: invent an output name, cover-hidden.ext */
 			char *dot = strrchr(argv[0], '.');
-			char *slash = strrchr(argv[0], '/');
+			const char *slash = lg_basename(argv[0]);
 
-			if (dot == NULL || (slash != NULL && dot < slash)) {
+			if (dot == NULL || dot < slash) {
 				ui_err("name the output file: %s hide <message> "
 				    "<cover> <output>\n", progname);
 				exit(1);
@@ -1238,40 +1270,52 @@ main(int argc, char **argv)
 			exit(1);
 		}
 		scan_variants = doerror ? 1 : 2;	/* plain, then error-correcting */
+
+		/* We are the child of a `scan`: look at one image only, as a
+		 * quiet `read`. The parent says which image and variant. */
+		if ((cp = getenv(SCAN_ENV)) != NULL && *cp != '\0') {
+			int sk = -1, sv = 0;
+
+			if (sscanf(cp, "%d,%d", &sk, &sv) == 2 && sk >= 0 &&
+			    sk < argc) {
+				scan_child = 1;
+				argv += sk;
+				argc = 1;
+				if (doerror || sv == 1)
+					doerror = 1;
+			}
+		}
 	}
 
  aftergetop:
 	if (doscan && !scan_child) {
-		int k, status;
-		pid_t pid;
+		int k;
 
 		fflush(NULL);
 		for (k = 0; k < argc; k++) {
 			int found = 0;
 
 			if (get_handler(argv[k]) == NULL) {
-				ui_print(stderr, "{yel}skip{/}  %s {dim}(not a JPEG/PNM image){/}\n",
+				ui_print(stderr, "{yel}skip{/}  %s {dim}(not a JPEG/PNG/PNM image){/}\n",
 				    argv[k]);
 				continue;
 			}
 			for (scan_variant = 0; scan_variant < scan_variants && !found;
 			    scan_variant++) {
-				pid = fork();
-				if (pid < 0) {
-					ui_err("fork failed: %s\n", strerror(errno));
+				char spec[32];
+				int rc;
+
+				/* run ourselves again as a quiet `read` of this file */
+				snprintf(spec, sizeof(spec), "%d,%d", k, scan_variant);
+				lg_setenv(SCAN_ENV, spec);
+				rc = lg_spawn_wait(lg_self_path(progname), orig_argv);
+				lg_unsetenv(SCAN_ENV);
+				if (rc < 0) {
+					ui_err("could not run %s: %s\n", progname,
+					    strerror(errno));
 					exit(1);
 				}
-				if (pid == 0) {
-					/* child: carry on as a quiet `read` of this file */
-					scan_child = 1;
-					argv += k;
-					argc = 1;
-					if (doerror || scan_variant == 1)
-						doerror = 1;
-					goto aftergetop;
-				}
-				if (waitpid(pid, &status, 0) == pid &&
-				    WIFEXITED(status) && WEXITSTATUS(status) == 0)
+				if (rc == 0)
 					found = 1;
 			}
 			if (found)
@@ -1323,17 +1367,23 @@ main(int argc, char **argv)
 			}
 			cleanup_path = argv[1];	/* removed again if we fail */
 		} else if (scan_child) {
-			fout = tmpfile();
+			fout = lg_tmpfile();
 			if (fout == NULL)
 				exit(1);
-			scan_saved_fd = dup(STDERR_FILENO);
-			if (freopen("/dev/null", "w", stderr) == NULL)
+			scan_saved_fd = lg_dup(STDERR_FILENO);
+			if (freopen(LG_DEVNULL, "w", stderr) == NULL)
 				exit(1);
-		} else
+		} else {
 			fout = stdout;
+			if (!lg_isatty(STDOUT_FILENO))
+				lg_set_binary(stdout);
+		}
 	} else {
 		fin = stdin;
 		fout = stdout;
+		/* PPM filter: raw bytes in, raw bytes out */
+		lg_set_binary(stdin);
+		lg_set_binary(stdout);
 
 		srch = dsth = get_handler(".ppm");
 	}
@@ -1353,7 +1403,7 @@ main(int argc, char **argv)
 		srch->get_bitmap(&bitmap, image, STEG_RETRIEVE);
 
 		fprintf(stderr, "Writing %d bits\n", bitmap.bits);
-		bits = htonl(bitmap.bits);
+		bits = (int)lg_htonl((u_int32_t)bitmap.bits);
 		fwrite(&bits, 1, sizeof(int), fout);
 		fwrite(bitmap.bitmap, bitmap.bytes, sizeof(char), fout);
 		cleanup_path = NULL;
@@ -1508,7 +1558,7 @@ main(int argc, char **argv)
 		free(data);
 
 		if (scan_child) {
-			FILE *rep = fdopen(scan_saved_fd, "w");
+			FILE *rep = lg_fdopen(scan_saved_fd, "w");
 
 			if (rep == NULL)
 				exit(1);

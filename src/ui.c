@@ -11,9 +11,8 @@
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
-#include <termios.h>
 
+#include "compat.h"
 #include "ui.h"
 
 static int color_mode = UI_COLOR_AUTO;
@@ -66,7 +65,7 @@ use_color(FILE *f)
 	term = getenv("TERM");
 	if (term != NULL && !strcmp(term, "dumb"))
 		return 0;
-	return isatty(fileno(f));
+	return lg_tty_color(lg_fileno(f));
 }
 
 /* Expand {tag} markup in fmt into out. */
@@ -210,21 +209,16 @@ ui_prompt(const char *label, const char *def, char *buf, size_t n)
 int
 ui_prompt_secret(const char *label, char *buf, size_t n)
 {
-	struct termios old, noecho;
-	int have_tty = isatty(STDIN_FILENO) && tcgetattr(STDIN_FILENO, &old) == 0;
+	int have_tty;
 	int r;
 
 	ui_print(stderr, "  {cyn}?{/} %s {dim}(hidden){/}: ", label);
 	fflush(stderr);
 
-	if (have_tty) {
-		noecho = old;
-		noecho.c_lflag &= ~(tcflag_t)ECHO;
-		tcsetattr(STDIN_FILENO, TCSAFLUSH, &noecho);
-	}
+	have_tty = lg_echo_off();
 	r = fgets(buf, (int)n, stdin) == NULL ? -1 : 0;
 	if (have_tty) {
-		tcsetattr(STDIN_FILENO, TCSAFLUSH, &old);
+		lg_echo_restore();
 		fputc('\n', stderr);
 	}
 	if (r == 0)
@@ -257,9 +251,8 @@ static const char *
 file_ext(const char *path)
 {
 	const char *dot = strrchr(path, '.');
-	const char *slash = strrchr(path, '/');
 
-	if (dot == NULL || (slash != NULL && dot < slash))
+	if (dot == NULL || dot < lg_basename(path))
 		return "";
 	return dot;
 }
@@ -268,9 +261,9 @@ static void
 launch(const char *self, char **argv)
 {
 	ui_print(stderr, "\n");
-	execvp(self, argv);
+	lg_exec(self, argv);
 	ui_err("could not run %s\n", self);
-	perror("execvp");
+	perror("exec");
 }
 
 static void
@@ -281,7 +274,7 @@ menu_embed(const char *self)
 	int n = 0, ecc;
 
 	ui_print(stderr, "\n  {b}Embed a message{/}\n\n");
-	if (ui_prompt("Cover image (.jpg/.ppm/.pnm)", NULL, cover, sizeof(cover)) ||
+	if (ui_prompt("Cover image (.jpg/.png/.ppm/.pnm)", NULL, cover, sizeof(cover)) ||
 	    cover[0] == '\0')
 		return;
 	if (ui_prompt("Message file to hide", NULL, msg, sizeof(msg)) ||
@@ -295,7 +288,7 @@ menu_embed(const char *self)
 	ecc = ui_confirm("Use error-correcting encoding?", 0);
 
 	if (key[0] != '\0')
-		setenv("LARPGUESS_KEY", key, 1);
+		lg_setenv("LARPGUESS_KEY", key);
 
 	argv[n++] = (char *)self;
 	argv[n++] = "-d";
@@ -326,7 +319,7 @@ menu_extract(const char *self)
 	ecc = ui_confirm("Was error-correcting encoding used?", 0);
 
 	if (key[0] != '\0')
-		setenv("LARPGUESS_KEY", key, 1);
+		lg_setenv("LARPGUESS_KEY", key);
 
 	argv[n++] = (char *)self;
 	argv[n++] = "-r";

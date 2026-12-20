@@ -19,7 +19,9 @@ larpguess_SOURCES = larpguess.c \
                    golay.c golay.h \
                    arc.c arc.h \
                    pnm.c pnm.h \
+                   png.c png.h \
                    jpg.c jpg.h \
+                   compat.c compat.h \
                    iterator.c iterator.h
 
 if MD5MISS
@@ -33,6 +35,9 @@ endif
 larpguess_LDADD = jpeg-6b-steg/libjpeg.a -lm
 
 larpguess_histogram_SOURCES = histogram.c
+
+# Only used for compilers without getopt_long (MSVC); see windows/
+EXTRA_DIST = getopt_compat.c getopt_compat.h err.c err.h
 
 # Install seek_script
 dist_bin_SCRIPTS = seek_script

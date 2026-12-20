@@ -49,6 +49,11 @@ typedef struct _image {
 	u_char *img;
 	bitmap *bitmap;
 	int flags;
+	u_char *alpha;		/* x*y side channel kept out of the carrier
+				 * bits (PNG transparency), or NULL */
+	u_char *meta;		/* verbatim chunks to carry over (PNG color
+				 * space and density info), or NULL */
+	size_t metalen;
 } image;
 
 typedef struct _handler {

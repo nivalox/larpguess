@@ -1,11 +1,15 @@
 #include <sys/types.h>
-#include <netinet/in.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <err.h>
 
 #include "config.h"
+#include "compat.h"
+#ifdef _WIN32
+#include "err.h"
+#else
+#include <err.h>
+#endif
 #include "larpguess.h"
 
 char *progname;
@@ -83,13 +87,13 @@ main(int argc, char *argv[])
 		exit(1);
 	}
 
-	if ((fin = fopen(argv[0], "r")) == NULL)
+	if ((fin = fopen(argv[0], "rb")) == NULL)
 		err(1, "fopen");
 
 	if ((res = fread(&bits, sizeof(int), 1, fin)) != 1)
 		err(1, "fread(1): %d", res);
 
-	bits = ntohl(bits);
+	bits = (int)lg_htonl((u_int32_t)bits);
 	bytes = (bits + 7) / 8;
 	if ((data = malloc(bytes)) == NULL)
 		err(1, "malloc");

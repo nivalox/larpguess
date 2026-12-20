@@ -12,7 +12,7 @@
 1. [Quick start](#quick-start)
 2. [What is LarpGuess?](#what-is-larpguess)
 3. [Installation](#installation)
-   - [setup.sh](#setupsh-recommended) / [options](#setupsh-options) / [Termux](#termux-android) / [manual build](#manual-build) / [uninstall](#uninstalling)
+   - [setup.sh](#setupsh-recommended) / [options](#setupsh-options) / [Termux](#termux-android) / [Windows](#windows-native) / [manual build](#manual-build) / [uninstall](#uninstalling)
 4. [Usage](#usage)
    - [Hide and extract](#hide-and-extract-a-message) / [Passphrases](#passphrases) / [Formats and capacity](#supported-formats-and-capacity) / [JPEG quality](#jpeg-quality) / [Two messages](#two-messages-plausible-deniability) / [Interactive menu](#interactive-menu) / [Scripting](#scripting-and-color)
 5. [Option reference](#option-reference)
@@ -58,7 +58,7 @@ information into the redundant bits of data sources. The nature of the data
 source is irrelevant to the core of LarpGuess. The program relies on data
 specific handlers that will extract redundant bits and write them back after
 modification. Currently only the PPM (Portable Pixel Map), PNM (Portable Any
-Map), and JPEG image formats are supported, although LarpGuess could use any
+Map), PNG, and JPEG image formats are supported, although LarpGuess could use any
 kind of data, as long as a handler were provided.
 
 Steganography is the art and science of hiding that communication is happening.
@@ -117,6 +117,8 @@ experimental feature.
 
 ### What the fork adds
 
+- PNG support (no libpng needed: the codec is built in)
+- Native Windows build with `build-windows.cmd` (MSVC, MinGW-w64 or clang), no Cygwin/WSL
 - `setup.sh`: one-step build, test and install (see below)
 - Builds cleanly with modern compilers (GCC and Clang, C23 / `-std=gnu23`),
   including on 64-bit ARM where plain `char` is unsigned
@@ -207,6 +209,28 @@ The install goes to `$PREFIX/bin`, which is already on `PATH`, so `larpguess`
 works in new and existing sessions right away. This build has been used on
 `aarch64-unknown-linux-android`.
 
+### Windows (native)
+
+No Cygwin, MSYS or WSL is needed to *run* LarpGuess; it builds with the plain
+Windows toolchains and has no dependencies (libjpeg is compiled in). From a
+Visual Studio "Developer Command Prompt", or any prompt where MinGW-w64 `gcc`
+or `clang` is on `PATH` (for example `winget install MSYS2.MSYS2`, then the
+UCRT64 toolchain):
+
+```bat
+build-windows.cmd            :: picks msvc, gcc or clang; or name one: build-windows.cmd gcc
+windows\run-tests.cmd        :: smoke tests of build\larpguess.exe
+build\larpguess.exe hide -k pass secret.txt cover.png out.png
+```
+
+Works in `cmd.exe`, PowerShell and Windows Terminal (ANSI colors and UTF-8 are
+switched on automatically; `*.jpg` wildcards are expanded by the program).
+Notes: the interactive menu, `scan`, passphrase prompts and the stdin/stdout
+filter mode behave as on Unix; file names with non-ASCII characters depend on
+the console code page; `seek_script` and `larpguess-histogram` are not built.
+The GitHub workflow `.github/workflows/windows.yml` builds and tests both the
+MSVC and MinGW variants on every push.
+
 ### Manual build
 
 If you prefer the classic autotools sequence:
@@ -288,6 +312,7 @@ All the usual options (`-k`, `-e`, `-p`, ...) go anywhere after the command word
 | --- | --- | --- |
 | `.jpg` | JPEG | Statistics-preserving; re-compressed on write (see quality below). Note: `.jpeg` is **not** recognised, rename it to `.jpg`. |
 | `.ppm`, `.pnm` | Portable Pixel Map / Any Map | 8-bit (max value 255), binary. Bigger files, simplest format. |
+| `.png` | PNG | Lossless, so the least significant bit of every colour sample is used, as with PPM. Grayscale, RGB, palette, 1/2/4/8 bits, interlaced or not. 16-bit PNGs are refused. Palette images come out as RGB, low bit depths as 8-bit. The alpha channel is never touched. Gamma, colour profile and DPI chunks are kept; text, timestamps and other metadata are dropped, and the output is a plain non-interlaced 8-bit PNG (it can be larger than the input, because the built-in encoder is simple). |
 
 With no file names LarpGuess works as a filter on PPM data (stdin to stdout).
 
@@ -467,11 +492,12 @@ Read this before relying on LarpGuess for anything important.
 | `missing: autoreconf automake autoconf` | Install them as printed by the script, e.g. `pkg install autoconf automake libtool` on Termux. |
 | Build fails | Open `setup.log` (or re-run with `./setup.sh -d`). Include its last lines when reporting a bug. |
 | `larpguess: command not found` after install | The install directory is not on `PATH`. Run `source ~/.bashrc`, open a new terminal, or add `export PATH="$HOME/.local/bin:$PATH"`. |
-| `Unknown data type` | The file is not a JPEG/PPM/PNM image. `.jpg` and `.jpeg` are accepted, and other names are recognized by their content; an *output* file still needs a `.jpg`/`.jpeg`/`.ppm`/`.pnm` name. |
+| `Unknown data type` | The file is not a JPEG/PNG/PPM/PNM image. `.jpg` and `.jpeg` are accepted, and other names are recognized by their content; an *output* file still needs a `.jpg`/`.jpeg`/`.png`/`.ppm`/`.pnm` name. |
 | Extracted message has a wrong last character | Small images cannot always hold a message exactly; add `-e` when hiding **and** when reading, or use a bigger image. |
 | Message too large / `Failed to find embedding` | Use a bigger or noisier image, a higher `-p` quality, a smaller (compressed) message, or `--no-foil`. |
 | Extraction prints garbage or `Extracted datalen is too long` | Wrong key, wrong `-e` flag for the second message, or the image was modified after embedding. |
 | `Unsupported value range` | PNM must be 8-bit (max value 255). |
+| `PNG: 16-bit PNG is not supported` | Convert to 8 bits per channel first, e.g. `magick in.png -depth 8 out.png`. |
 | Colors show up as `^[[32m` in a log file | Use `--color=never` or `NO_COLOR=1`. |
 | `make install` permission denied | Use `./setup.sh` (it uses sudo when needed) or pick a user prefix, `-p ~/.local`. |
 
@@ -481,7 +507,7 @@ Read this before relying on LarpGuess for anything important.
 make check          # or: ./setup.sh -c
 ```
 
-The suite embeds `tests/message.txt` into the sample JPG, PNM and PPM images,
+The suite embeds `tests/message.txt` into the sample JPG, PNG, PNM and PPM images (the PNG fixtures come from `tests/make_png_fixtures.py`),
 extracts it and checks the text, and tests `seek_script`. CI runs a full build,
 install, uninstall and test cycle on every push (`.github/workflows/full-check.yml`).
 
@@ -497,7 +523,9 @@ Source layout:
 | --- | --- |
 | `src/larpguess.c` | main program, embed/retrieve, option parsing |
 | `src/ui.c` | colors, status lines, interactive menu |
-| `src/jpg.c`, `src/pnm.c` | carrier handlers |
+| `src/jpg.c`, `src/pnm.c`, `src/png.c` | carrier handlers (`png.c` has its own inflate/deflate) |
+| `src/compat.c`, `src/getopt_compat.c`, `windows/` | Windows portability layer, `getopt_long` for MSVC, hand-written `config.h` |
+| `build-windows.cmd` | native Windows build (no autotools) |
 | `src/iterator.c`, `src/arc.c`, `src/golay.c`, `src/md5.c` | bit selection, key stream, error correction, hashing |
 | `src/jpeg-6b-steg/` | bundled, patched libjpeg 6b |
 | `tests/` | shell tests run by `make check` |

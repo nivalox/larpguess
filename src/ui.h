@@ -9,6 +9,8 @@
 #include <stdio.h>
 #include <stddef.h>
 
+#include "compat.h"
+
 enum { UI_COLOR_AUTO = 0, UI_COLOR_ALWAYS, UI_COLOR_NEVER };
 
 /* Select when colors are used. Returns -1 for an unknown name. */
@@ -22,14 +24,13 @@ void ui_set_mode(int mode);
  * (or when NO_COLOR is set / --color=never is given), so plain output
  * stays byte-for-byte identical for scripts.
  */
-void ui_print(FILE *f, const char *fmt, ...)
-	__attribute__((format(printf, 2, 3)));
+void ui_print(FILE *f, const char *fmt, ...) LG_PRINTF(2, 3);
 
 /* Prefixed status lines on stderr. */
-void ui_info(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
-void ui_ok(const char *fmt, ...)   __attribute__((format(printf, 1, 2)));
-void ui_warn(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
-void ui_err(const char *fmt, ...)  __attribute__((format(printf, 1, 2)));
+void ui_info(const char *fmt, ...) LG_PRINTF(1, 2);
+void ui_ok(const char *fmt, ...)   LG_PRINTF(1, 2);
+void ui_warn(const char *fmt, ...) LG_PRINTF(1, 2);
+void ui_err(const char *fmt, ...)  LG_PRINTF(1, 2);
 
 void ui_banner(FILE *f);
 

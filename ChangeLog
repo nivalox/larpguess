@@ -1,3 +1,12 @@
+Unreleased
+----------
+
+ - Added PNG support (read/write, built-in codec, no libpng/zlib).
+ - Added a native Windows build (build-windows.cmd for MSVC, MinGW-w64 or
+   clang; windows/run-tests.cmd; GitHub workflow). POSIX-only code moved
+   behind src/compat.c; `scan` now re-runs the program instead of fork().
+ - Bundled getopt_long for MSVC.
+
 OutGuess 0.4
 ------------
 2021-09-02 - Joao Eriberto Mota Filho <eriberto@eriberto.pro.br>
