@@ -17,7 +17,7 @@ following steps:
 
 To find issues and bugs to fix, you can check these addresses:
 
-   - https://github.com/resurrecting-open-source-projects/outguess/issues
+   - https://github.com/nivalox/larpguess/issues
    - https://bugs.debian.org/cgi-bin/pkgreport.cgi?src=outguess
    - https://bugs.launchpad.net/ubuntu/+source/outguess/+bugs
    - https://apps.fedoraproject.org/packages/outguess/bugs
