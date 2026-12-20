@@ -46,6 +46,13 @@
 
 #define STEG_STATS	0x20
 
+/* --public: the payload is stored as plain text (no keystream XOR). The
+ * bits are located with the fixed key LGS_PUBLIC_KEY, see sig.h. */
+#define STEG_PUBLIC	0x40
+/* quiet, non-fatal retrieval: used to look for a public payload without
+ * knowing whether there is one (returns NULL/length 0 instead of exiting) */
+#define STEG_PROBE	0x80
+
 extern int steg_stat;
 
 /*

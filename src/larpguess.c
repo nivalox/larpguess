@@ -394,6 +394,31 @@ steg_retrbyte(bitmap *bitmap, int bits, iterator *iter)
 	return tmp;
 }
 
+/*
+ * Bounds-checked steg_retrbyte() for STEG_PROBE. Reading with the wrong
+ * parameters (an image that holds no public payload) follows a random walk
+ * that can run past the end of the bitmap or make the iterator's skipmod
+ * zero; the normal reader does not guard against that. Returns 0 and the
+ * byte in *out, or -1 when the walk leaves the bitmap.
+ */
+static int
+probe_retrbyte(bitmap *bitmap, iterator *iter, u_int32_t *out)
+{
+	u_int32_t tmp = 0;
+	int where, i = ITERATOR_CURRENT(iter);
+
+	for (where = 0; where < 8; where++) {
+		if (i < 0 || i >= bitmap->bits)
+			return -1;
+		tmp |= (TEST_BIT(bitmap->bitmap, i) ? 1 : 0) << where;
+		if (iter->skipmod == 0 || iter->skipmod > (u_int32_t)bitmap->bits)
+			return -1;
+		i = iterator_next(iter, bitmap);
+	}
+	*out = tmp;
+	return 0;
+}
+
 u_char *
 steg_retrieve(int *len, bitmap *bitmap, iterator *iter, struct arc4_stream *as,
 	      int flags)
@@ -411,12 +436,27 @@ steg_retrieve(int *len, bitmap *bitmap, iterator *iter, struct arc4_stream *as,
 	encode_data(NULL, &datalen, NULL, flags);
 	tmpbuf = checkedmalloc(datalen);
 
-	for (i = 0; i < datalen; i++)
-		tmpbuf[i] = steg_retrbyte(bitmap, 8, iter);
+	for (i = 0; i < datalen; i++) {
+		if (flags & STEG_PROBE) {
+			u_int32_t b;
+
+			if (probe_retrbyte(bitmap, iter, &b) != 0) {
+				free(tmpbuf);
+				return NULL;
+			}
+			tmpbuf[i] = b;
+		} else
+			tmpbuf[i] = steg_retrbyte(bitmap, 8, iter);
+	}
 
 	buf = decode_data (tmpbuf, &datalen, as, flags);
 
 	if (datalen != 4) {
+		if (flags & STEG_PROBE) {
+			free(tmpbuf);
+			free(buf);
+			return NULL;
+		}
 		fprintf (stderr, "Steg retrieve: wrong data len: %d\n",
 			 datalen);
 		exit (1);
@@ -429,13 +469,22 @@ steg_retrieve(int *len, bitmap *bitmap, iterator *iter, struct arc4_stream *as,
 
 	free (buf);
 
-	fprintf(stderr, "Steg retrieve: seed: %d, len: %d\n", seed, datalen);
+	if (!(flags & STEG_PROBE))
+		fprintf(stderr, "Steg retrieve: seed: %d, len: %d\n", seed, datalen);
 
 	if (datalen > bitmap->bytes) {
+		if (flags & STEG_PROBE)
+			return NULL;
 		fprintf(stderr, "Extracted datalen is too long: %d > %d\n",
 			datalen, bitmap->bytes);
 		exit(1);
 	}
+
+	/* A payload that steg_embed() accepted fills at most half of the
+	 * bitmap, and a public frame is never shorter than its overhead. */
+	if ((flags & STEG_PROBE) && (datalen < LGS_PUB_OVERHEAD ||
+	    bitmap->bits / (datalen * 8) < 2))
+		return NULL;
 
 	buf = checkedmalloc(datalen);
 
@@ -444,7 +493,16 @@ steg_retrieve(int *len, bitmap *bitmap, iterator *iter, struct arc4_stream *as,
 	n = 0;
 	while (datalen > 0) {
 		iterator_adapt(iter, bitmap, datalen);
-		buf[n++] = steg_retrbyte(bitmap, 8, iter);
+		if (flags & STEG_PROBE) {
+			u_int32_t b;
+
+			if (probe_retrbyte(bitmap, iter, &b) != 0) {
+				free(buf);
+				return NULL;
+			}
+			buf[n++] = b;
+		} else
+			buf[n++] = steg_retrbyte(bitmap, 8, iter);
 		datalen --;
 	}
 
@@ -644,9 +702,12 @@ encode_data(u_char *data, int *len, struct arc4_stream *as, int flags)
 		 */
 		return NULL;
 	}
-	/* Encryption */
-	for (j = 0; j < datalen; j++)
-		encdata[j] = data[j] ^ arc4_getbyte(as);
+	/* Encryption (public payloads are stored as plain text) */
+	if (flags & STEG_PUBLIC)
+		memmove(encdata, data, datalen);	/* data == encdata with ECC */
+	else
+		for (j = 0; j < datalen; j++)
+			encdata[j] = data[j] ^ arc4_getbyte(as);
 
 	*len = datalen;
 
@@ -659,8 +720,9 @@ decode_data(u_char *encdata, int *len, struct arc4_stream *as, int flags)
 	int i, j, enclen = *len, declen;
 	u_char *data;
 
-	for (j = 0; j < enclen; j++)
-		encdata[j] = encdata[j] ^ arc4_getbyte(as);
+	if (!(flags & STEG_PUBLIC))
+		for (j = 0; j < enclen; j++)
+			encdata[j] = encdata[j] ^ arc4_getbyte(as);
 
 	if (flags & STEG_ERROR) {
 		u_int32_t inbits = 0, outbits = 0, etmp, dtmp;
@@ -689,8 +751,9 @@ decode_data(u_char *encdata, int *len, struct arc4_stream *as, int flags)
 
 		i = data[declen -1];
 		if (i > 2) {
-			fprintf (stderr, "decode_data: padding is incorrect: %d\n",
-				 i);
+			if (!(flags & STEG_PROBE))
+				fprintf (stderr, "decode_data: padding is incorrect: %d\n",
+					 i);
 			*len = 0;
 			return data;
 		}
@@ -698,15 +761,17 @@ decode_data(u_char *encdata, int *len, struct arc4_stream *as, int flags)
 			if (data[declen - 1 - i + j] != j)
 				break;
 		if (j >= 0) {
-			fprintf (stderr, "decode_data: padding is incorrect: %d\n",
-				 i);
+			if (!(flags & STEG_PROBE))
+				fprintf (stderr, "decode_data: padding is incorrect: %d\n",
+					 i);
 			*len = 0;
 			return data;
 		}
 
 		declen -= i + 1;
-		fprintf (stderr, "Decode: %d data after ECC: %d\n",
-			 *len, declen);
+		if (!(flags & STEG_PROBE))
+			fprintf (stderr, "Decode: %d data after ECC: %d\n",
+				 *len, declen);
 
 	} else {
 		data = checkedmalloc(enclen * sizeof(u_char));
@@ -846,7 +911,7 @@ munmap_file(u_char *data, int len)
 #endif
 
 enum { OPT_COLOR = 256, OPT_NOCOLOR, OPT_NOFOIL, OPT_SIGNATURE, OPT_SIGN,
-       OPT_VERIFY, OPT_KEYGEN };
+       OPT_VERIFY, OPT_KEYGEN, OPT_PUBLIC };
 
 /* set by `scan` for the copy of ourselves that examines one image */
 #define SCAN_ENV	"LARPGUESS_SCAN_CHILD"
@@ -878,6 +943,7 @@ static const struct option longopts[] = {
 	{ "sign",       required_argument, NULL, OPT_SIGN },
 	{ "verify",     required_argument, NULL, OPT_VERIFY },
 	{ "keygen",     required_argument, NULL, OPT_KEYGEN },
+	{ "public",     no_argument,       NULL, OPT_PUBLIC },
 	{ "fourier",    no_argument,       NULL, 'f' },
 	{ NULL, 0, NULL, 0 }
 };
@@ -930,6 +996,8 @@ parse_verb(const char *w)
 static char tmp_msg_path[512];
 /* temp file holding message + stamp/signature trailer */
 static char tmp_sig_path[512];
+/* temp file holding the public-framed payload (--public) */
+static char tmp_pub_path[512];
 /* output file to remove again if the run fails half way */
 static char *cleanup_path;
 
@@ -940,6 +1008,8 @@ at_exit_cleanup(void)
 		remove(tmp_msg_path);
 	if (tmp_sig_path[0] != '\0')
 		remove(tmp_sig_path);
+	if (tmp_pub_path[0] != '\0')
+		remove(tmp_pub_path);
 	if (cleanup_path != NULL)
 		remove(cleanup_path);
 }
@@ -998,6 +1068,49 @@ print_preview(FILE *f, FILE *tmp, long size)
 	return text;
 }
 
+/*
+ * Look for a public (--public) payload: plain text, located with the fixed
+ * key LGS_PUBLIC_KEY, framed and checksummed. Nothing is printed and nothing
+ * can exit, so it is safe to call on any image to see whether it holds one.
+ * Returns LGP_OK (*out = malloc'd payload without the frame, *outlen its
+ * size), LGP_NOT_PUBLIC (nothing public here) or LGP_DAMAGED (a public frame
+ * was found but it is truncated or fails its checksum).
+ */
+static int
+public_retrieve(bitmap *bm, int flags, u_char **out, int *outlen)
+{
+	iterator piter;
+	struct arc4_stream pas, ptas;
+	const unsigned char *inner;
+	size_t ilen;
+	u_char *enc, *dec;
+	int len, rc;
+
+	flags |= STEG_PUBLIC | STEG_PROBE;
+	arc4_initkey(&pas, "Encryption", LGS_PUBLIC_KEY, strlen(LGS_PUBLIC_KEY));
+	ptas = pas;
+	iterator_init(&piter, bm, LGS_PUBLIC_KEY, strlen(LGS_PUBLIC_KEY));
+
+	enc = steg_retrieve(&len, bm, &piter, &pas, flags);
+	if (enc == NULL)
+		return LGP_NOT_PUBLIC;
+	dec = decode_data(enc, &len, &ptas, flags);
+	free(enc);
+	if (len <= 0) {
+		free(dec);
+		return LGP_NOT_PUBLIC;
+	}
+	rc = lgs_pub_unwrap(dec, (size_t)len, &inner, &ilen);
+	if (rc != LGP_OK) {
+		free(dec);
+		return rc;
+	}
+	memmove(dec, inner, ilen);
+	*out = dec;
+	*outlen = (int)ilen;
+	return LGP_OK;
+}
+
 void
 print_help(FILE *f, const char *progname)
 {
@@ -1027,10 +1140,17 @@ print_help(FILE *f, const char *progname)
 	help_opt(f, "-K, --key2 <key>", "passphrase for the 2nd dataset");
 	help_opt(f, "-D, --data2 <file>", "2nd dataset (plausible deniability)");
 
+	ui_print(f, "\n{b}{yel}PUBLIC PAYLOADS{/} {dim}(plain text, no passphrase: anyone can read it){/}\n");
+	help_opt(f, "--public", "on hide: store the message as readable plain text");
+	help_opt(f, "", "(no -k; combine with --sign so readers can check the author)");
+	help_opt(f, "", "read without -k: public payloads are found automatically");
+	help_opt(f, "-r --public", "read a public payload only (error if there is none)");
+
 	ui_print(f, "\n{b}{yel}SIGNATURES{/} {dim}(built-in Ed25519, hidden together with the message){/}\n");
 	help_opt(f, "--signature[=TEXT]", "hide a stamp (default \"larpguess\") next to the message");
 	help_opt(f, "--sign <key file>", "sign the hidden message with a secret key");
 	help_opt(f, "--verify <pub file>", "on read: require a valid signature by this key");
+	help_opt(f, "", "(the key inside an image is never trusted on its own)");
 	help_opt(f, "keygen <name>", "make <name>.key (secret) and <name>.pub (public)");
 	help_opt(f, "selftest", "run the built-in crypto known-answer tests");
 
@@ -1062,7 +1182,10 @@ print_help(FILE *f, const char *progname)
 	ui_print(f, "  %s hide -k pass secret.txt cover.jpg out.jpg\n", prog);
 	ui_print(f, "  %s hide -k pass \"meet at 9\" cover.jpg out.jpg\n", prog);
 	ui_print(f, "  %s read -k pass out.jpg\n", prog);
-	ui_print(f, "  %s scan -k pass *.jpg\n\n", prog);
+	ui_print(f, "  %s scan -k pass *.jpg\n", prog);
+	ui_print(f, "  {dim}# a signed message anybody can read, and check against alice.pub{/}\n");
+	ui_print(f, "  %s --public --sign alice.key -d msg.txt cover.png out.png\n", prog);
+	ui_print(f, "  %s --verify alice.pub -r out.png msg.out\n\n", prog);
 }
 
 int
@@ -1093,7 +1216,7 @@ main(int argc, char **argv)
 	char defout[1024];
 	char *sig_text = NULL, *sign_path = NULL, *verify_path = NULL;
 	char *keygen_name = NULL;
-	int dosig = 0;
+	int dosig = 0, dopublic = 0, key_given = 0, public_ok = 0;
 	int scan_saved_fd = -1;
 	char **orig_argv;
 #ifdef FOURIER
@@ -1203,6 +1326,9 @@ main(int argc, char **argv)
 		case OPT_KEYGEN:
 			keygen_name = optarg;
 			break;
+		case OPT_PUBLIC:
+			dopublic = 1;
+			break;
 		case OPT_NOFOIL:
 			foil = 0;
 			break;
@@ -1212,6 +1338,7 @@ main(int argc, char **argv)
 			break;
 		case 'k':
 			key = optarg;
+			key_given = 1;
 			break;
 		case 'K':
 			key2 = optarg;
@@ -1336,6 +1463,13 @@ main(int argc, char **argv)
 		}
 	}
 
+	if (dopublic && (key_given || key2 != NULL || data2 != NULL)) {
+		ui_err("--public stores a plain text payload that needs no passphrase; "
+		    "it cannot be combined with %s\n",
+		    key_given ? "-k" : (key2 != NULL ? "-K" : "-D"));
+		exit(1);
+	}
+
 	if (!doretrieve && (dosig || sign_path != NULL)) {
 		unsigned char seed[ED_SEEDLEN], *msg = NULL, *payload;
 		unsigned char *mapped = NULL;
@@ -1387,6 +1521,42 @@ main(int argc, char **argv)
 		ui_print(stderr, "{cyn}Signature:{/} %s%s%s\n",
 		    dosig ? "stamp " : "", dosig ? (sig_text ? sig_text : LGS_DEFAULT_STAMP) : "",
 		    sign_path ? (dosig ? " + Ed25519 signature" : "Ed25519 signature") : "");
+	}
+
+	if (!doretrieve && dopublic && data != NULL) {
+		/* frame the payload as "LGP1" + payload + CRC-32; it is then
+		 * hidden as plain text with the fixed public key */
+		unsigned char *mapped = NULL, *framed;
+		const char *err = NULL;
+		size_t flen;
+		int mlen = 0;
+		FILE *tf;
+
+		mmap_file((char *)data, &mapped, &mlen);
+		framed = lgs_pub_wrap(mapped, (size_t)mlen, &flen, &err);
+		munmap_file(mapped, mlen);
+		if (framed == NULL) {
+			ui_err("%s\n", err);
+			exit(1);
+		}
+		if (lg_make_temp(tmp_pub_path, sizeof(tmp_pub_path), "larpguess-pub") != 0) {
+			tmp_pub_path[0] = '\0';
+			ui_err("can't create a temporary file: %s\n", strerror(errno));
+			exit(1);
+		}
+		tf = fopen(tmp_pub_path, "wb");
+		if (tf == NULL || fwrite(framed, 1, flen, tf) != flen ||
+		    fclose(tf) != 0) {
+			ui_err("can't write the temporary payload file\n");
+			exit(1);
+		}
+		free(framed);
+		data = (u_char *)tmp_pub_path;
+		key = LGS_PUBLIC_KEY;
+		cfg1.flags |= STEG_PUBLIC;
+		ui_print(stderr, "{cyn}Payload:{/} {yel}public{/} - plain text, no passphrase; "
+		    "anyone can read it%s\n", sign_path != NULL ? "" :
+		    " {dim}(unsigned: use --sign so readers can check the author){/}");
 	}
 
 	if (doscan) {
@@ -1667,17 +1837,46 @@ main(int argc, char **argv)
 		ui_print(stderr, "{grn}Writing{/} %s....\n", argc > 1 ? argv[1] : "(stdout)");
 		dsth->write(fout, image);
 	} else {
-		/* Initialize random data stream */
-		arc4_initkey(&as,  "Encryption", key, strlen(key));
-		tas = as;
+		/*
+		 * Public payloads need no passphrase. With --public only they
+		 * are looked for; with no -k/$LARPGUESS_KEY they are tried
+		 * first and the classic default-key path is the fallback.
+		 * With a passphrase only the classic (encrypted) path runs.
+		 */
+		if (dopublic || !(key_given ||
+		    (envkey != NULL && *envkey != '\0'))) {
+			int prc = public_retrieve(&bitmap, cfg1.flags, &data,
+			    &datalen);
 
-		iterator_init(&iter, &bitmap, key, strlen(key));
+			if (prc == LGP_DAMAGED) {
+				ui_err("damaged public payload: it is truncated or its "
+				    "checksum does not match (the image was altered or "
+				    "recompressed?)\n");
+				exit(1);
+			}
+			if (prc == LGP_OK)
+				public_ok = 1;
+			else if (dopublic) {
+				ui_err("no public payload found in %s (not hidden with --public; "
+				    "if it was hidden with -e, add -e)\n",
+				    argc > 0 ? argv[0] : "(stdin)");
+				exit(1);
+			}
+		}
 
-		encdata = steg_retrieve(&datalen, &bitmap, &iter, &as,
-					cfg1.flags);
+		if (!public_ok) {
+			/* Initialize random data stream */
+			arc4_initkey(&as,  "Encryption", key, strlen(key));
+			tas = as;
 
-		data = decode_data(encdata, &datalen, &tas, cfg1.flags);
-		free(encdata);
+			iterator_init(&iter, &bitmap, key, strlen(key));
+
+			encdata = steg_retrieve(&datalen, &bitmap, &iter, &as,
+						cfg1.flags);
+
+			data = decode_data(encdata, &datalen, &tas, cfg1.flags);
+			free(encdata);
+		}
 
 		{
 			lgs_info si;
@@ -1695,6 +1894,10 @@ main(int argc, char **argv)
 					exit(1);
 				}
 			}
+			if (public_ok)
+				ui_print(stderr, "{cyn}Payload:{/} {yel}public{/} - plain text, "
+				    "no passphrase%s\n", signed_ && si.has_sig ? "" :
+				    " {dim}(unsigned: nobody vouches for the content){/}");
 			if (signed_ && si.has_stamp)
 				ui_print(stderr, "{cyn}Stamp:{/} %s\n", si.stamp);
 			if (signed_ && si.has_sig) {
@@ -1712,6 +1915,11 @@ main(int argc, char **argv)
 				if (verify_path != NULL)
 					ui_print(stderr, "{grn}{b}Signature valid{/} - signed by %s "
 					    "{dim}(matches %s){/}\n", fp, verify_path);
+				else if (public_ok)
+					/* anybody can write a public payload with a key of their own */
+					ui_print(stderr, "{yel}Signature consistent{/} with the key inside "
+					    "the image (%s), {b}author NOT verified{/}: that key proves "
+					    "nothing about who signed. Use --verify <pub file>\n", fp);
 				else
 					ui_print(stderr, "{grn}Signature valid{/} - signed by key %s "
 					    "{dim}(embedded key; use --verify <pub file> to pin the signer){/}\n", fp);

@@ -64,6 +64,19 @@ if exist win-sigmsg.txt call :fail "message written despite failed verification"
 "%L%" -k %KEY% -r win-stamp.png win-stampmsg.txt >nul 2>win-stamperr.txt
 findstr /c:"Stamp: larpguess" win-stamperr.txt >nul && (echo ok   stamp only) || call :fail "default stamp"
 
+echo.
+echo == public payloads
+"%L%" --public -k %KEY% -d message.txt test.png win-pubx.png >nul 2>&1 && call :fail "--public with -k accepted"
+"%L%" --public --sign win-alice.key --signature=Alice -d message.txt test.png win-pub.png >nul 2>&1 || call :fail "embed public"
+"%L%" --verify win-alice.pub -r win-pub.png win-pubmsg.txt >nul 2>win-puberr.txt && (
+    findstr /c:"inside of the image" win-pubmsg.txt >nul && findstr /c:"Payload: public" win-puberr.txt >nul && (echo ok   public payload, no passphrase) || call :fail "public message or label lost"
+) || call :fail "verify public payload without -k"
+del /q win-pubmsg.txt 2>nul
+"%L%" --verify win-bob.pub -r win-pub.png win-pubmsg.txt >nul 2>&1 && call :fail "wrong key accepted for public payload"
+if exist win-pubmsg.txt call :fail "public message written despite failed verification"
+"%L%" -r win-pub.png win-pubmsg.txt >nul 2>win-puberr.txt
+findstr /c:"author NOT verified" win-puberr.txt >nul && (echo ok   unpinned key not trusted) || call :fail "embedded key presented as proof"
+
 del /q win-* 2>nul
 if "%FAILED%"=="0" (echo. & echo ALL WINDOWS TESTS PASSED) else (echo. & echo %FAILED% TEST^(S^) FAILED)
 exit /b %FAILED%

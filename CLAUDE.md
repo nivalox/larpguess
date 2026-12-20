@@ -48,7 +48,7 @@ still works.
 | `src/jpg.c/.h` | JPEG carrier handler (DCT coefficients, statistics preservation) |
 | `src/pnm.c/.h` | PNM/PPM carrier handler |
 | `src/png.c/.h` | PNG carrier handler; self-contained inflate/deflate, reuses the PNM bit functions |
-| `src/sig.c/.h`, `src/ed25519.c/.h` | hidden stamp + Ed25519 signature trailer appended to the message before embedding (`LGS1` magic at the end; absent unless --signature/--sign is used); self-contained SHA-512/Ed25519, verified against RFC 8032 by `larpguess selftest` and against Python `cryptography` |
+| `src/sig.c/.h`, `src/ed25519.c/.h` | hidden stamp + Ed25519 signature trailer appended to the message before embedding (`LGS1` magic at the end; absent unless --signature/--sign is used); self-contained SHA-512/Ed25519, verified against RFC 8032 by `larpguess selftest` and against Python `cryptography`. Also the `--public` frame (`LGP1` + payload + CRC-32): `lgs_pub_wrap/unwrap` |
 | `src/compat.c/.h` | all POSIX/Windows differences (`lg_*`); `windows.h` is only included here because it clashes with libjpeg's `boolean`/`INT32` |
 | `build-windows.cmd`, `windows/` | native Windows build and tests (no autotools); needs `LARP_NEED_GETOPT` only for MSVC |
 | `src/iterator.c/.h` | Seeded bit iterator that picks which bits to modify |
@@ -67,6 +67,13 @@ still works.
   upstream OutGuess 0.4) must still extract. After touching `larpguess.c`, `jpg.c`,
   `pnm.c`, `iterator.c`, `arc.c` or `golay.c`, embed the same input with the old and new
   binary and `cmp` the outputs; they should be byte-identical.
+- **Public payloads (`--public`)** are plain text: `STEG_PUBLIC` skips the ARC4 XOR in
+  `encode_data`/`decode_data` and the bits are placed with the fixed key `LGS_PUBLIC_KEY`.
+  Reading with no -k/$LARPGUESS_KEY probes for one first (`public_retrieve`, `STEG_PROBE`),
+  then runs the unchanged classic path. The probe must never print, exit or read out of
+  bounds (it uses `probe_retrbyte`), because it runs on every key-less read, including
+  images that hold something else. An embedded public key is never proof of identity:
+  only `--verify <pub>` may produce "Signature valid" for a public payload.
 - **Plain `char` signedness differs by platform** (unsigned on aarch64 Linux/Android, signed on
   x86). Use `u_char` for raw bytes/bit buffers and `signed char` where a signed value
   is really meant (e.g. DCT coefficient data in `jpg.c`). Passphrases are `char *`

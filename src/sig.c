@@ -224,6 +224,72 @@ lgs_build(const unsigned char *msg, size_t mlen, const char *stamp,
 	return out;
 }
 
+/* ---- public payload frame ----------------------------------------------- */
+
+#define PUB_MAGIC	"LGP1"
+
+static unsigned long
+crc32_buf(const unsigned char *b, size_t n)
+{
+	unsigned long c = 0xffffffffUL;
+	size_t i;
+	int k;
+
+	for (i = 0; i < n; i++) {
+		c ^= b[i];
+		for (k = 0; k < 8; k++)
+			c = (c & 1) ? (c >> 1) ^ 0xedb88320UL : c >> 1;
+	}
+	return c ^ 0xffffffffUL;
+}
+
+unsigned char *
+lgs_pub_wrap(const unsigned char *payload, size_t len, size_t *outlen,
+    const char **err)
+{
+	unsigned char *out;
+	unsigned long crc;
+	size_t total = len + LGS_PUB_OVERHEAD;
+
+	if (total > LGS_MAXTOTAL) {
+		*err = "message plus signature and public frame is larger than 65535 bytes";
+		return NULL;
+	}
+	out = malloc(total);
+	if (out == NULL) {
+		*err = "out of memory";
+		return NULL;
+	}
+	memcpy(out, PUB_MAGIC, 4);
+	if (len)
+		memcpy(out + 4, payload, len);
+	crc = crc32_buf(out, 4 + len);
+	out[4 + len] = (unsigned char)(crc & 0xff);
+	out[5 + len] = (unsigned char)((crc >> 8) & 0xff);
+	out[6 + len] = (unsigned char)((crc >> 16) & 0xff);
+	out[7 + len] = (unsigned char)((crc >> 24) & 0xff);
+	*outlen = total;
+	return out;
+}
+
+int
+lgs_pub_unwrap(const unsigned char *d, size_t len, const unsigned char **inner,
+    size_t *innerlen)
+{
+	unsigned long want, got;
+
+	if (len < LGS_PUB_OVERHEAD || memcmp(d, PUB_MAGIC, 4) != 0)
+		return LGP_NOT_PUBLIC;
+	want = (unsigned long)d[len - 4] | ((unsigned long)d[len - 3] << 8) |
+	    ((unsigned long)d[len - 2] << 16) | ((unsigned long)d[len - 1] << 24);
+	got = crc32_buf(d, len - 4);
+	if (got != want)
+		return LGP_DAMAGED;
+	*inner = d + 4;
+	*innerlen = len - LGS_PUB_OVERHEAD;
+	return LGP_OK;
+}
+
 int
 lgs_parse(const unsigned char *d, size_t len, lgs_info *in)
 {
@@ -282,6 +348,100 @@ hexeq(const unsigned char *b, size_t n, const char *hex)
 	return strcmp(out, hex) == 0;
 }
 
+/* public frame + tamper checks, all in memory */
+static int
+selftest_public(void)
+{
+	static const char *skhex =
+	    "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60";
+	static const unsigned char msg[] = "the exact bytes that are signed";
+	const size_t mlen = sizeof(msg) - 1;
+	unsigned char seed[32], *pay = NULL, *env = NULL, *env2 = NULL, *mod = NULL;
+	const unsigned char *inner;
+	size_t plen = 0, elen = 0, e2len = 0, ilen;
+	const char *err;
+	lgs_info si;
+	int bad = 0;
+
+	fromhex(skhex, seed, 32);
+	pay = lgs_build(msg, mlen, "stamp", seed, &plen, &err);
+	if (pay != NULL)
+		env = lgs_pub_wrap(pay, plen, &elen, &err);
+	if (pay == NULL || env == NULL)
+		return 1;
+
+	/* intact: frame opens, payload is byte-identical, signature verifies */
+	if (lgs_pub_unwrap(env, elen, &inner, &ilen) != LGP_OK || ilen != plen ||
+	    memcmp(inner, pay, plen) != 0)
+		bad++;
+	else if (!lgs_parse(inner, ilen, &si) || !si.has_sig || !si.valid ||
+	    si.msglen != mlen)
+		bad++;
+
+	/* a flipped bit anywhere in the frame is rejected as damaged */
+	env[6] ^= 1;
+	if (lgs_pub_unwrap(env, elen, &inner, &ilen) != LGP_DAMAGED)
+		bad++;
+	env[6] ^= 1;
+	env[elen - 1] ^= 0x80;
+	if (lgs_pub_unwrap(env, elen, &inner, &ilen) != LGP_DAMAGED)
+		bad++;
+	env[elen - 1] ^= 0x80;
+
+	/* truncated, too short, not framed at all */
+	if (lgs_pub_unwrap(env, elen - 1, &inner, &ilen) != LGP_DAMAGED)
+		bad++;
+	if (lgs_pub_unwrap(env, LGS_PUB_OVERHEAD - 1, &inner, &ilen) != LGP_NOT_PUBLIC)
+		bad++;
+	if (lgs_pub_unwrap(pay, plen, &inner, &ilen) != LGP_NOT_PUBLIC)
+		bad++;
+
+	/* modified message, frame re-sealed with a correct CRC: the frame
+	 * opens (it is only an error check), but the signature must not */
+	mod = malloc(plen);
+	if (mod == NULL)
+		return bad + 1;
+	memcpy(mod, pay, plen);
+	mod[3] ^= 0x20;
+	env2 = lgs_pub_wrap(mod, plen, &e2len, &err);
+	if (env2 == NULL || lgs_pub_unwrap(env2, e2len, &inner, &ilen) != LGP_OK)
+		bad++;
+	else if (!lgs_parse(inner, ilen, &si) || !si.has_sig || si.valid)
+		bad++;
+	free(env2);
+
+	/* modified stamp, replaced public key, truncated message: all invalid */
+	memcpy(mod, pay, plen);
+	mod[mlen + 3] ^= 1;				/* stamp text */
+	if (!lgs_parse(mod, plen, &si) || si.valid)
+		bad++;
+	memcpy(mod, pay, plen);
+	mod[mlen + 2 + 5] ^= 1;			/* embedded public key */
+	if (!lgs_parse(mod, plen, &si) || si.valid)
+		bad++;
+	memcpy(mod, pay, plen);
+	mod[mlen + 2 + 5 + ED_PUBLEN + 7] ^= 1;		/* signature */
+	if (!lgs_parse(mod, plen, &si) || si.valid)
+		bad++;
+
+	/* a frame must carry at most 65535 bytes */
+	free(pay);
+	pay = malloc(LGS_MAXTOTAL);
+	if (pay != NULL) {
+		memset(pay, 'x', LGS_MAXTOTAL);
+		if (lgs_pub_wrap(pay, LGS_MAXTOTAL - LGS_PUB_OVERHEAD + 1, &e2len, &err) != NULL)
+			bad++;
+		env2 = lgs_pub_wrap(pay, LGS_MAXTOTAL - LGS_PUB_OVERHEAD, &e2len, &err);
+		if (env2 == NULL || e2len != LGS_MAXTOTAL)
+			bad++;
+		free(env2);
+	}
+	free(pay);
+	free(env);
+	free(mod);
+	return bad;
+}
+
 int
 lgs_selftest(void)
 {
@@ -316,5 +476,6 @@ lgs_selftest(void)
 		if (lg_ed25519_verify(sg, m, n, pk) == 0)
 			bad++;
 	}
+	bad += selftest_public();
 	return bad;
 }

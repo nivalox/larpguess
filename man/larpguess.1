@@ -53,7 +53,8 @@ Sign the hidden message with an Ed25519 secret key (built in, see
 .B
 \fB--verify\fP <pubfile>
 When extracting, require a valid signature by this public key; otherwise
-nothing is written and the exit status is 3.
+nothing is written and the exit status is 3. With neither \fB-k\fP nor
+$LARPGUESS_KEY, public payloads (\fB--public\fP) are read without a passphrase.
 .TP
 .B
 \fBkeygen\fP <name>
@@ -71,6 +72,13 @@ steganographic content. This option is set as on by default.
 \fB-kK\fP <key>
 Specify the secret key used to encrypt and hide the message in
 the provided data.
+.TP
+.B
+\fB--public\fP
+Hide the message as plain text that needs no passphrase.
+Anyone can extract it, so combine it with \fB--sign\fP to let
+readers check the author. It cannot be used with \fB-k\fP, \fB-K\fP or \fB-D\fP.
+See \fBPUBLIC PAYLOADS\fP below.
 .TP
 .B
 \fB-dD\fP <datafile>
@@ -166,6 +174,46 @@ error correcting codes. The second message hide2.txt can be retrieved with
 
 .fam T
 .fi
+.SH PUBLIC PAYLOADS
+There are three different things, and LarpGuess keeps them apart:
+.PP
+Encrypted payload (\fB-k\fP, the default): encrypted with a passphrase and hidden at
+passphrase-dependent places. Only people who know the passphrase can read it.
+.PP
+Public payload (\fB--public\fP): plain text, not encrypted. It is hidden at places
+derived from a fixed, published key, so nobody needs a secret to read it, and
+anybody who looks can find it. It is framed with a CRC-32 so damaged data is
+rejected, but the CRC proves nothing about the author. A public message is less
+stealthy than an encrypted one because its bits are not whitened by a keystream.
+.PP
+Signature (\fB--sign\fP, \fB--verify\fP): an Ed25519 signature over the exact message bytes
+(and stamp), hidden inside either kind of payload. The key stored in the image
+only makes the signature self-consistent: anybody can sign with a key of their
+own. Only \fB--verify\fP <pubfile>, with a public key you got from the author by
+another route, proves who signed. Without it LarpGuess says the author is not
+verified.
+.PP
+To hide a public, signed message:
+.PP
+.nf
+.fam C
+    $ larpguess --public --sign tno.key --signature="THE NUL ORDER" -d message.txt cover.png output.png
+
+.fam T
+.fi
+To extract it without a passphrase and check it against the author's key:
+.PP
+.nf
+.fam C
+    $ larpguess --verify tno.pub -r output.png extracted.txt
+
+.fam T
+.fi
+When neither \fB-k\fP nor $LARPGUESS_KEY is given, \fB-r\fP looks for a public payload first
+and then tries the classic default key. \fB-r\fP \fB--public\fP looks only for a public
+payload. A message hidden with \fB-e\fP needs \fB-e\fP to be read. If the signature does not
+verify, or the public payload is damaged, nothing is written; a bad signature
+exits with status 3.
 .SH SEE ALSO
 \fBcjpeg\fP(1), \fBdjpeg\fP(1), \fBpnm\fP(5), \fBseek_script\fP(1), \fBstirmark\fP(1)
 .SH AUTHOR

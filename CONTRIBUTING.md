@@ -1,6 +1,6 @@
 ## HOW TO CONTRIBUTE TO LARPGUESS DEVELOPMENT
 
-LarpGuess is available at https://github.com/nivalox/larpguess
+LarpGuess is available at https://github.com/resurrecting-open-source-projects/outguess
 
 If you are interested in contribute to LarpGuess development, please, follow the
 following steps:
@@ -17,7 +17,7 @@ following steps:
 
 To find issues and bugs to fix, you can check these addresses:
 
-   - https://github.com/nivalox/larpguess/issues
+   - https://github.com/resurrecting-open-source-projects/outguess/issues
    - https://bugs.debian.org/cgi-bin/pkgreport.cgi?src=outguess
    - https://bugs.launchpad.net/ubuntu/+source/outguess/+bugs
    - https://apps.fedoraproject.org/packages/outguess/bugs

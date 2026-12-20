@@ -40,6 +40,10 @@ OPTIONS
                  steganographic content. This option is set as on by default.
  -kK <key>       Specify the secret key used to encrypt and hide the message in
                  the provided data.
+ --public        Hide the message as plain text that needs no passphrase.
+                 Anyone can extract it, so combine it with --sign to let
+                 readers check the author. It cannot be used with -k, -K or -D.
+                 See PUBLIC PAYLOADS below.
  -dD <datafile>  Specify the filename containing a message to be hidden in the
                  data.
  -sS <seed>      Specify the initial seed the iterator object uses for selecting
@@ -91,6 +95,39 @@ EXAMPLES
 
     $ larpguess -k "secret2" -e -r out.jpg message.txt
 
+PUBLIC PAYLOADS
+ There are three different things, and LarpGuess keeps them apart:
+
+ Encrypted payload (-k, the default): encrypted with a passphrase and hidden at
+ passphrase-dependent places. Only people who know the passphrase can read it.
+
+ Public payload (--public): plain text, not encrypted. It is hidden at places
+ derived from a fixed, published key, so nobody needs a secret to read it, and
+ anybody who looks can find it. It is framed with a CRC-32 so damaged data is
+ rejected, but the CRC proves nothing about the author. A public message is less
+ stealthy than an encrypted one because its bits are not whitened by a keystream.
+
+ Signature (--sign, --verify): an Ed25519 signature over the exact message bytes
+ (and stamp), hidden inside either kind of payload. The key stored in the image
+ only makes the signature self-consistent: anybody can sign with a key of their
+ own. Only --verify <pubfile>, with a public key you got from the author by
+ another route, proves who signed. Without it LarpGuess says the author is not
+ verified.
+
+ To hide a public, signed message:
+
+    $ larpguess --public --sign tno.key --signature="THE NUL ORDER" -d message.txt cover.png output.png
+
+ To extract it without a passphrase and check it against the author's key:
+
+    $ larpguess --verify tno.pub -r output.png extracted.txt
+
+ When neither -k nor $LARPGUESS_KEY is given, -r looks for a public payload first
+ and then tries the classic default key. -r --public looks only for a public
+ payload. A message hidden with -e needs -e to be read. If the signature does not
+ verify, or the public payload is damaged, nothing is written; a bad signature
+ exits with status 3.
+
 SEE ALSO
  cjpeg(1), djpeg(1), pnm(5), seek_script(1), stirmark(1)
 
@@ -112,4 +149,5 @@ LONG OPTIONS
  --signature[=TEXT]   hide a stamp (default "larpguess") with the message
  --sign <keyfile>     sign the hidden message (built-in Ed25519)
  --verify <pubfile>   require a valid signature when extracting (exit 3 otherwise)
+ --public             hide as plain text, readable without a passphrase (see above)
  keygen <name>        create <name>.key and <name>.pub; selftest runs crypto tests.

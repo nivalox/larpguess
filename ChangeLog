@@ -11,6 +11,15 @@ Unreleased
  - Added --signature[=TEXT] (hidden stamp), built-in Ed25519 signing
    (--sign, --verify, `keygen`, `selftest`); no external crypto library.
    Messages hidden without these options are unchanged.
+ - Added --public: hide a message as plain text that anyone can extract
+   without a passphrase (framed with "LGP1" + CRC-32, located with a fixed
+   published key). Combine it with --sign, and read with
+   `--verify FILE.pub -r image out` (no -k needed). Reading with neither -k nor
+   $LARPGUESS_KEY looks for a public payload first, then falls back to the
+   classic default key; `-r --public` reads only public payloads. Encrypted and
+   unsigned payloads are byte-identical to before. A key embedded in an image is
+   reported as "author NOT verified" unless pinned with --verify. New
+   tests/public.sh; `selftest` also checks the public frame and tampering.
 
 OutGuess 0.4
 ------------

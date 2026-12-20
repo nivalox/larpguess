@@ -14,7 +14,7 @@
 3. [Installation](#installation)
    - [setup.sh](#setupsh-recommended) / [options](#setupsh-options) / [Termux](#termux-android) / [Windows](#windows-native) / [manual build](#manual-build) / [uninstall](#uninstalling)
 4. [Usage](#usage)
-   - [Hide and extract](#hide-and-extract-a-message) / [Passphrases](#passphrases) / [Formats and capacity](#supported-formats-and-capacity) / [JPEG quality](#jpeg-quality) / [Two messages](#two-messages-plausible-deniability) / [Stamps and signatures](#stamps-and-signatures) / [Interactive menu](#interactive-menu) / [Scripting](#scripting-and-color)
+   - [Hide and extract](#hide-and-extract-a-message) / [Passphrases](#passphrases) / [Formats and capacity](#supported-formats-and-capacity) / [JPEG quality](#jpeg-quality) / [Two messages](#two-messages-plausible-deniability) / [Stamps and signatures](#stamps-and-signatures) / [Public payloads](#public-payloads-no-passphrase) / [Interactive menu](#interactive-menu) / [Scripting](#scripting-and-color)
 5. [Option reference](#option-reference)
 6. [Recipes](#recipes)
 7. [Helper programs](#helper-programs)
@@ -415,6 +415,62 @@ larpguess -k pass --verify alice.pub -r out.png msg.txt        # pin the signer
   of the key; it does not prove who owns the image. Anyone who can read the
   message (they know the passphrase) can also re-embed it unsigned.
 
+## Public payloads (no passphrase)
+
+Normally a message is **encrypted** with your passphrase and hidden at places
+that depend on it. With `--public` the message is hidden as **plain text** at
+places that depend only on a fixed, published key, so anyone can extract it
+without a passphrase. Use it for announcements and signed statements that
+should be readable by everybody, not for secrets.
+
+```sh
+larpguess keygen tno                                    # tno.key (secret), tno.pub (share this)
+
+# hide: a public message signed with the secret key
+larpguess --public --sign tno.key --signature="THE NUL ORDER" \
+    -d message.txt cover.png output.png
+
+# extract and check it against the author's public key; no passphrase, no -k
+larpguess --verify tno.pub -r output.png extracted.txt
+
+# extract without checking anything (the author is then NOT verified)
+larpguess -r output.png extracted.txt
+```
+
+Three different things are involved, and LarpGuess reports each one separately
+(on stderr, when it reads):
+
+| What | How it is stored | What it gives you |
+| --- | --- | --- |
+| **Encrypted payload** (`-k`, the default) | Encrypted with the passphrase, bits placed by the passphrase | Secrecy: only people who know the passphrase can read it |
+| **Public payload** (`--public`) | Plain text, bits placed by a fixed published key, framed with `LGP1` + CRC-32 | Nothing secret: anyone can read it. The CRC only catches damage |
+| **Signature** (`--sign`, checked with `--verify`) | Ed25519 over the exact message bytes (and stamp), inside either kind of payload | Integrity and authorship, but only against a public key you trust |
+
+Reading shows `Payload: public - plain text, no passphrase` for a public payload
+(and says when it is unsigned). Encrypted payloads print no such line.
+
+- **The key inside the image is not proof of identity.** Anybody can sign a
+  public message with a key of their own. Without `--verify <pub file>` LarpGuess
+  prints `Signature consistent with the key inside the image ... author NOT
+  verified` and never `Signature valid`. Get `*.pub` from the author through a
+  channel you trust (compare the fingerprint `keygen` printed) and pass it to
+  `--verify`.
+- With `--verify`, a wrong key, a modified message, a damaged payload or a
+  missing signature is rejected: nothing is written and the exit status is 3
+  (bad or missing signature) or 1 (damaged or no public payload).
+- When neither `-k` nor `$LARPGUESS_KEY` is given, `-r` looks for a public
+  payload first and falls back to the classic default key, so existing messages
+  hidden without `-k` still read exactly as before. `-r --public` looks only for
+  a public payload. If you hid with `-e`, read with `-e`.
+- `--public` cannot be combined with `-k`, `-K` or `-D`; it ignores
+  `$LARPGUESS_KEY`.
+- The signature covers the exact message bytes you hide, not a copy re-encoded
+  by the tool. The public frame adds 8 bytes, so message + stamp + signature +
+  8 must stay under 64 KiB.
+- Public messages are **less stealthy**: plain text is not whitened by the
+  passphrase keystream (its bits are less random), and the bit positions are
+  public. Anyone who suspects an image can read it, or detect it more easily.
+
 ## Option reference
 
 Capital-letter options configure the second message.
@@ -437,7 +493,8 @@ Capital-letter options configure the second message.
 | `-F[+-]` | `--no-foil` | Statistical steganalysis foiling; on by default, `-F-` / `--no-foil` turns it off |
 | | `--signature[=TEXT]` | Hide a stamp (default `larpguess`) next to the message (write `=TEXT`, no space) |
 | | `--sign <key file>` | Sign the hidden message with a secret key (Ed25519) |
-| | `--verify <pub file>` | When reading: only accept a valid signature by this key |
+| | `--verify <pub file>` | When reading: only accept a valid signature by this key; with no `-k`, public payloads are read without a passphrase |
+| | `--public` | Hide the message as plain text that needs no passphrase (excludes `-k`/`-K`/`-D`); with `-r`, read only public payloads |
 | | `keygen <name>` / `selftest` | Make `<name>.key` + `<name>.pub`; run the built-in crypto known-answer tests |
 | `-M` | `--menu` | Interactive menu |
 | | `--color[=auto\|always\|never]`, `--no-color` | Color control |
@@ -553,7 +610,7 @@ make check          # or: ./setup.sh -c
 ```
 
 The suite embeds `tests/message.txt` into the sample JPG, PNG, PNM and PPM images (the PNG fixtures come from `tests/make_png_fixtures.py`),
-extracts it and checks the text, tests stamps/signatures (`tests/sign.sh`, plus an RFC 8032 known-answer self-test via `larpguess selftest`), and tests `seek_script`. CI runs a full build,
+extracts it and checks the text, tests stamps/signatures (`tests/sign.sh`, plus an RFC 8032 known-answer self-test via `larpguess selftest`), tests public payloads (`tests/public.sh`: round trips, wrong keys, damaged and tampered images, encrypted-workflow compatibility), and tests `seek_script`. CI runs a full build,
 install, uninstall and test cycle on every push (`.github/workflows/full-check.yml`).
 
 If you change the embedding code, also verify that the output is
@@ -569,7 +626,7 @@ Source layout:
 | `src/larpguess.c` | main program, embed/retrieve, option parsing |
 | `src/ui.c` | colors, status lines, interactive menu |
 | `src/jpg.c`, `src/pnm.c`, `src/png.c` | carrier handlers (`png.c` has its own inflate/deflate) |
-| `src/sig.c`, `src/ed25519.c` | stamp/signature trailer, key files; self-contained SHA-512 + Ed25519 |
+| `src/sig.c`, `src/ed25519.c` | stamp/signature trailer, public-payload frame, key files; self-contained SHA-512 + Ed25519 |
 | `src/compat.c`, `src/getopt_compat.c`, `windows/` | Windows portability layer, `getopt_long` for MSVC, hand-written `config.h` |
 | `build-windows.cmd` | native Windows build (no autotools) |
 | `src/iterator.c`, `src/arc.c`, `src/golay.c`, `src/md5.c` | bit selection, key stream, error correction, hashing |
