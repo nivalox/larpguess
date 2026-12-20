@@ -199,7 +199,10 @@ read_pnm(FILE *fin)
 		fprintf(stderr, "Failed to read image max pixel value!\n");
 		exit(1);
 	}
-	getc(fin);
+	if (getc(fin) == EOF) {
+		fprintf(stderr, "Unexpected end of file!\n");
+		exit(1);
+	}
 	if (image->max > 255 || image->max <= 0 || image->x <= 1 ||
 	    image->y <= 1) {
 		fprintf(stderr, "Unsupported value range!\n");

@@ -39,7 +39,7 @@
 /* Initalize the iterator */
 
 void
-iterator_init(iterator *iter, bitmap *bitmap, u_char *key, u_int klen)
+iterator_init(iterator *iter, bitmap *bitmap, char *key, u_int klen)
 {
 	iter->skipmod = INIT_SKIPMOD;
 

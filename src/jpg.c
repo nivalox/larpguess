@@ -117,9 +117,9 @@ preserve_single(bitmap *bitmap, int off, char coeff)
 {
 	int i;
 	char *data = bitmap->data;
-	char *pbits = bitmap->bitmap;
-	char *plock = bitmap->locked;
-	char *pmetalock = bitmap->metalock;
+	u_char *pbits = bitmap->bitmap;
+	u_char *plock = bitmap->locked;
+	u_char *pmetalock = bitmap->metalock;
 
 	for (i = off - 1; i >= 0; i--) {
 		if (TEST_BIT(plock, i))
@@ -267,7 +267,8 @@ finish_state(void)
 	tbitmap.metalock = checkedmalloc(tbitmap.bytes);
 
 	for (i = 0; i < off; i++) {
-		char temp = abs(tbitmap.data[i]);
+		/* plain char is unsigned on some ABIs (e.g. aarch64 Linux/Android) */
+		signed char temp = abs((signed char)tbitmap.data[i]);
 		if (temp >= JPG_THRES_MAX)
 			tbitmap.detect[i] = -1;
 		else if (temp >= JPG_THRES_LOW)
@@ -305,6 +306,7 @@ steg_use_bit (unsigned short temp)
 
 		if (off >= tbitmap.bits) {
 			u_char *buf;
+			char *dbuf;
 
 			tbitmap.bytes += 256;
 			tbitmap.bits += 256 * 8;
@@ -319,11 +321,11 @@ steg_use_bit (unsigned short temp)
 			}
 			tbitmap.locked = buf;
 			memset(tbitmap.locked + tbitmap.bytes - 256, 0, 256);
-			if (!(buf = realloc(tbitmap.data, tbitmap.bits))) {
+			if (!(dbuf = realloc(tbitmap.data, tbitmap.bits))) {
 				fprintf(stderr, "steg_use_bit: realloc()\n");
 				exit(1);
 			}
-			tbitmap.data = buf;
+			tbitmap.data = dbuf;
 		}
 		break;
 	default:
@@ -764,7 +766,7 @@ typedef struct {
 
 #define BUFSIZE	256
 
-char dummy_buf[BUFSIZE];
+JOCTET dummy_buf[BUFSIZE];
 
 typedef my_destination_mgr * my_dest_ptr;
 

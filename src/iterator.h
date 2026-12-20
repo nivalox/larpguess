@@ -49,7 +49,7 @@ typedef struct _iterator {
 
 struct _bitmap;
 
-void iterator_init(iterator *, struct _bitmap *,  u_char *key, u_int klen);
+void iterator_init(iterator *, struct _bitmap *,  char *key, u_int klen);
 int iterator_next(iterator *, struct _bitmap *);
 
 #define ITERATOR_CURRENT(x)	(x)->off

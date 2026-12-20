@@ -354,7 +354,7 @@ steg_retrbyte(bitmap *bitmap, int bits, iterator *iter)
 	return tmp;
 }
 
-char *
+u_char *
 steg_retrieve(int *len, bitmap *bitmap, iterator *iter, struct arc4_stream *as,
 	      int flags)
 {
@@ -362,7 +362,7 @@ steg_retrieve(int *len, bitmap *bitmap, iterator *iter, struct arc4_stream *as,
 	int i;
 	u_int32_t origlen;
 	u_int16_t seed;
-	u_int datalen;
+	int datalen;
 	u_char *buf;
 	u_int8_t *tmpbuf;
 
@@ -679,13 +679,13 @@ decode_data(u_char *encdata, int *len, struct arc4_stream *as, int flags)
 }
 
 int
-do_embed(bitmap *bitmap, u_char *filename, u_char *key, u_int klen,
+do_embed(bitmap *bitmap, u_char *filename, char *key, u_int klen,
 	 config *cfg, stegres *result)
 {
 	iterator iter;
 	struct arc4_stream as, tas;
 	u_char *encdata, *data;
-	u_int datalen, enclen;
+	int datalen, enclen;
 	size_t correctlen;
 	int j;
 
@@ -696,7 +696,7 @@ do_embed(bitmap *bitmap, u_char *filename, u_char *key, u_int klen,
 	iterator_init(&iter, bitmap, key, klen);
 
 	/* Encode the data for us */
-	mmap_file(filename, &data, &datalen);
+	mmap_file((char *)filename, &data, &datalen);
 	steg_data = datalen * 8;
 	enclen = datalen;
 	encdata = encode_data(data, &enclen, &tas, cfg->flags);
@@ -739,7 +739,7 @@ mmap_file(char *name, u_char **data, int *size)
 {
 	int fd;
 	struct stat fs;
-	char *p;
+	u_char *p;
 
 	if ((fd = open(name, O_RDONLY, 0)) == -1) {
 		fprintf(stderr, "Can not open %s\n", name);
@@ -1171,7 +1171,7 @@ main(int argc, char **argv)
 			int n;
 			u_char cbit;
 			u_char *pbits = bitmap.bitmap;
-			u_char *bdata = bitmap.data;
+			char *bdata = bitmap.data;
 			u_char *plocked = bitmap.locked;
 
 			memset(steg_offset, 0, sizeof(steg_offset));

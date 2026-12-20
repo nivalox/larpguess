@@ -70,7 +70,7 @@ int
 main(int argc, char *argv[])
 {
 	FILE *fin;
-	char *data;
+	u_char *data;
 	int bits, bytes, res;
 
 	progname = argv[0];

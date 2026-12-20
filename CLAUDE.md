@@ -1,0 +1,67 @@
+# CLAUDE.md
+
+Guidance for Claude (and other AI assistants) working in this repository.
+
+## What this is
+
+LarpGuess is a fork of [OutGuess](https://github.com/resurrecting-open-source-projects/outguess) 0.4,
+a universal steganography tool (PPM/PNM/JPEG carriers). It keeps OutGuess' embedding
+format and license, and adds C23 / modern-toolchain fixes, colored output, long options
+and an interactive menu. Written in C, built with GNU autotools.
+
+## Build, test, run
+
+```sh
+./autogen.sh && ./configure && make   # autogen.sh runs `autoreconf -i`
+make check                            # runs tests/*.sh (jpg, pnm, ppm round-trips + seek_script)
+src/larpguess --help
+```
+
+- Needs: a C compiler, `make`, `autoconf`, `automake`. CI (`.github/workflows/full-check.yml`)
+  does build, `make clean`, rebuild, install/uninstall, `make check`.
+- `configure` copies `src/jpeg-6b-steg/jconfig.cfg` to `jconfig.h` (git-ignored, generated).
+- The bundled libjpeg is built through `src/Makefile.am` (`makefile.ansi`) with the
+  compiler passed in as `CC`, so `-std=gnu23` etc. propagate to it.
+- Tests run from `tests/` and call `../src/larpguess`; they embed `message.txt` into the
+  sample images and grep for the message after extraction.
+- Do not commit generated files (`configure`, `Makefile.in`, `config.h`, `jconfig.h`, ...).
+  `autogen.sh clean` / `make distclean` remove them.
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `src/larpguess.c/.h` | `main`, option parsing, embed/retrieve logic (`do_embed`, `steg_embed`, `steg_retrieve`, ECC encode/decode) |
+| `src/ui.c/.h` | Colors, status lines, interactive menu (fork addition) |
+| `src/jpg.c/.h` | JPEG carrier handler (DCT coefficients, statistics preservation) |
+| `src/pnm.c/.h` | PNM/PPM carrier handler |
+| `src/iterator.c/.h` | Seeded bit iterator that picks which bits to modify |
+| `src/arc.c/.h` | ARC4 keystream, key derivation via MD5 |
+| `src/golay.c/.h` | Golay error-correcting code |
+| `src/md5.c/.h`, `src/err.c/.h` | Compiled only if the system lacks `MD5Update` / `warnx` |
+| `src/histogram.c` | `larpguess-histogram` helper |
+| `src/seek_script` | Shell helper installed as `seek_script` |
+| `src/jpeg-6b-steg/` | Vendored, patched IJG libjpeg 6b (see `doc/jpeg-6b-steg*.diff`) |
+| `man/` | Man pages (`create-man.sh` regenerates them from the `.txt` sources) |
+
+## Conventions and gotchas
+
+- **Embedding format compatibility is sacred.** Files embedded by older builds (and by
+  upstream OutGuess 0.4) must still extract. After touching `larpguess.c`, `jpg.c`,
+  `pnm.c`, `iterator.c`, `arc.c` or `golay.c`, embed the same input with the old and new
+  binary and `cmp` the outputs; they should be byte-identical.
+- **Plain `char` signedness differs by platform** (unsigned on aarch64 Linux/Android, signed on
+  x86). Use `u_char` for raw bytes/bit buffers and `signed char` where a signed value
+  is really meant (e.g. DCT coefficient data in `jpg.c`). Passphrases are `char *`
+  strings; they are cast to bytes only at the MD5 call in `arc4_initkey`.
+- Keep the build warning-clean under both GCC and Clang (`-Wall -Wextra -Wpointer-sign`;
+  Clang additionally flags `-Wmacro-redefined`, `-Wshift-negative-value`,
+  `-Wabsolute-value`, `-Wunused-result`). Prefer fixing types over adding casts; use a cast
+  only at a genuine bytes-vs-string boundary.
+- Vendored libjpeg: keep edits minimal and behavior-preserving, and mention them in
+  `doc/` if they are non-trivial.
+- `ui_print` style tags (`{grn}`, `{/}`, ...) are dropped when output is not a color
+  terminal, so plain output stays byte-identical for scripts. Don't break that.
+- Style: tabs, K&R-ish BSD layout (return type on its own line), matching existing files.
+- Licensing: BSD-style with the original Niels Provos advertising clause; Golay code has
+  its own terms in `doc/LICENSE.golay`. Keep copyright headers intact.
