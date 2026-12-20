@@ -56,7 +56,7 @@ void jpeg_dummy_dest (j_compress_ptr cinfo);
 
 handler jpg_handler = {
 	"jpg",
-	NULL,
+	"jpeg",
 	init_JPEG_handler,
 	read_JPEG_file,
 	write_JPEG_file,

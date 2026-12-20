@@ -98,24 +98,44 @@ handler *handlers[] = {
 	&jpg_handler
 };
 
+/* Last resort when the extension is missing or unknown (.jpe, .jfif, no
+ * extension, ...): look at the first bytes of an existing file. */
+static handler *
+sniff_handler(const char *path)
+{
+	unsigned char m[3];
+	size_t n;
+	FILE *f = fopen(path, "rb");
+
+	if (f == NULL)
+		return NULL;
+	n = fread(m, 1, sizeof(m), f);
+	fclose(f);
+	if (n == 3 && m[0] == 0xFF && m[1] == 0xD8 && m[2] == 0xFF)
+		return &jpg_handler;
+	if (n >= 2 && m[0] == 'P' && m[1] >= '4' && m[1] <= '6')
+		return &pnm_handler;
+	return NULL;
+}
+
 handler *
-get_handler(char *name)
+get_handler(char *path)
 {
 	int i;
+	char *name;
 
-	if (!(name = strrchr(name, '.')))
-		return NULL;
-	name++;
-
-	for (i = sizeof(handlers)/sizeof(handler *) - 1; i >= 0; i--) {
-		if (!strcasecmp(name, handlers[i]->extension))
-			return handlers[i];
-		else if (handlers[i]->extension_alternative)
-			if (!strcasecmp(name, handlers[i]->extension_alternative))
+	if ((name = strrchr(path, '.')) != NULL) {
+		name++;
+		for (i = sizeof(handlers)/sizeof(handler *) - 1; i >= 0; i--) {
+			if (!strcasecmp(name, handlers[i]->extension))
 				return handlers[i];
+			else if (handlers[i]->extension_alternative)
+				if (!strcasecmp(name, handlers[i]->extension_alternative))
+					return handlers[i];
+		}
 	}
 
-	return NULL;
+	return sniff_handler(path);
 }
 
 void *
