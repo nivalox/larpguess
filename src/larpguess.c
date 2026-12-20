@@ -57,6 +57,8 @@
 #include <math.h>
 #include <string.h>
 #include <getopt.h>
+#include <errno.h>
+#include <sys/wait.h>
 
 #include "config.h"
 
@@ -853,6 +855,108 @@ help_opt(FILE *f, const char *flags, const char *desc)
 	ui_print(f, "  {grn}%-26s{/} %s\n", flags, desc);
 }
 
+
+/* ---- friendly command words: hide / read / scan ---------------------- */
+
+enum { VERB_NONE = 0, VERB_HIDE, VERB_READ, VERB_SCAN, VERB_HELP,
+       VERB_VERSION, VERB_MENU };
+
+static int
+parse_verb(const char *w)
+{
+	static const struct { const char *word; int verb; } tab[] = {
+		{ "hide", VERB_HIDE },  { "embed", VERB_HIDE },
+		{ "write", VERB_HIDE }, { "encode", VERB_HIDE },
+		{ "read", VERB_READ },  { "extract", VERB_READ },
+		{ "reveal", VERB_READ },{ "decode", VERB_READ },
+		{ "show", VERB_READ },
+		{ "scan", VERB_SCAN },  { "check", VERB_SCAN },
+		{ "probe", VERB_SCAN }, { "detect", VERB_SCAN },
+		{ "help", VERB_HELP },  { "version", VERB_VERSION },
+		{ "menu", VERB_MENU },
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(tab) / sizeof(tab[0]); i++)
+		if (!strcmp(w, tab[i].word))
+			return tab[i].verb;
+	return VERB_NONE;
+}
+
+/* temp file holding a literal message given to `hide`; removed at exit */
+static char tmp_msg_path[256];
+/* output file to remove again if the run fails half way */
+static char *cleanup_path;
+
+static void
+at_exit_cleanup(void)
+{
+	if (tmp_msg_path[0] != '\0')
+		unlink(tmp_msg_path);
+	if (cleanup_path != NULL)
+		unlink(cleanup_path);
+}
+
+/* `larpguess hide "some text" cover.jpg` -> use the text itself as message */
+static char *
+literal_message_file(const char *text)
+{
+	const char *dir = getenv("TMPDIR");
+	int fd;
+	size_t len = strlen(text);
+
+	if (dir == NULL || *dir == '\0')
+		dir = "/tmp";
+	snprintf(tmp_msg_path, sizeof(tmp_msg_path), "%s/larpguess-msg-XXXXXX", dir);
+	fd = mkstemp(tmp_msg_path);
+	if (fd < 0) {
+		tmp_msg_path[0] = '\0';
+		ui_err("can't create a temporary file for the message: %s\n",
+		    strerror(errno));
+		exit(1);
+	}
+	if (write(fd, text, len) != (ssize_t)len) {
+		ui_err("can't write the temporary message file\n");
+		close(fd);
+		exit(1);
+	}
+	close(fd);
+	return tmp_msg_path;
+}
+
+/* Print a short, safe preview of extracted bytes. Returns 1 when the data
+ * looks like text (>= 90% printable), 0 for binary. */
+static int
+print_preview(FILE *f, FILE *tmp, long size)
+{
+	char buf[61];
+	size_t n, i, good = 0;
+	int text;
+
+	rewind(tmp);
+	n = fread(buf, 1, sizeof(buf) - 1, tmp);
+	for (i = 0; i < n; i++) {
+		unsigned char c = buf[i];
+
+		if (c == '\n' || c == '\r' || c == '\t') {
+			buf[i] = ' ';
+			good++;
+		} else if (c >= 32 && c <= 126)
+			good++;
+		else
+			buf[i] = '?';
+	}
+	buf[n] = '\0';
+	text = n > 0 && good * 10 >= n * 9;
+	if (text)
+		ui_print(f, "    {dim}text:{/} \"%s\"%s\n", buf,
+		    size > (long)n ? "..." : "");
+	else
+		ui_print(f, "    {dim}binary data, %ld bytes - may be a false positive "
+		    "(wrong key?){/}\n", size);
+	return text;
+}
+
 void
 print_help(FILE *f, const char *progname)
 {
@@ -866,7 +970,15 @@ print_help(FILE *f, const char *progname)
 	print_version(f);
 	ui_print(f, "\n{b}{yel}USAGE{/}\n");
 	ui_print(f, "  %s {dim}[options]{/} [<input file> [<output file>]]\n", prog);
+	ui_print(f, "  %s {b}hide|read|scan{/} {dim}...{/}   (short commands, see below)\n", prog);
 	ui_print(f, "  %s {dim}(no arguments in a terminal opens the menu){/}\n", prog);
+
+	ui_print(f, "\n{b}{yel}COMMANDS{/} {dim}(easier aliases, the classic options below still work){/}\n");
+	help_opt(f, "hide <msg> <cover> [out]", "same as -d; <msg> is a file or literal text");
+	help_opt(f, "read <image> [out]", "same as -r; prints to the screen without [out]");
+	help_opt(f, "scan <image>...", "look for a hidden message (uses -k key)");
+	help_opt(f, "", "also: embed/write, extract/reveal/show, check/detect");
+	help_opt(f, "menu | help | version", "same as -M | -h | -V");
 
 	ui_print(f, "\n{b}{yel}MODES{/}\n");
 	help_opt(f, "-d, --data <file>", "embed <file> into the input image");
@@ -901,7 +1013,12 @@ print_help(FILE *f, const char *progname)
 	ui_print(f, "  {dim}# hide secret.txt in a photo{/}\n");
 	ui_print(f, "  %s -k \"my passphrase\" -d secret.txt cover.jpg out.jpg\n", prog);
 	ui_print(f, "  {dim}# read it back{/}\n");
-	ui_print(f, "  %s -k \"my passphrase\" -r out.jpg secret.out\n\n", prog);
+	ui_print(f, "  %s -k \"my passphrase\" -r out.jpg secret.out\n", prog);
+	ui_print(f, "  {dim}# the same with the short commands{/}\n");
+	ui_print(f, "  %s hide -k pass secret.txt cover.jpg out.jpg\n", prog);
+	ui_print(f, "  %s hide -k pass \"meet at 9\" cover.jpg out.jpg\n", prog);
+	ui_print(f, "  %s read -k pass out.jpg\n", prog);
+	ui_print(f, "  %s scan -k pass *.jpg\n\n", prog);
 }
 
 int
@@ -927,6 +1044,10 @@ main(int argc, char **argv)
 	char *cp, *envkey;
 	int extractonly = 0, foil = 1;
 	int dohelp = 0, doversion = 0, domenu = 0;
+	int verb = VERB_NONE, doscan = 0, scan_child = 0, single_ok = 0;
+	int nfound = 0, scan_variant = 0, scan_variants = 1;
+	char defout[1024];
+	int scan_saved_fd = -1;
 #ifdef FOURIER
 	char dofourier = 0;
 #endif /* FOURIER */
@@ -955,6 +1076,23 @@ main(int argc, char **argv)
 		argc--;
 		goto aftergetop;
 	}
+
+	/* friendly command word: larpguess hide|read|scan ... */
+	if (argc >= 2 && argv[1][0] != '-' &&
+	    (verb = parse_verb(argv[1])) != VERB_NONE) {
+		argv[1] = argv[0];
+		argv++;
+		argc--;
+		domenu = 0;
+		switch (verb) {
+		case VERB_HELP:    dohelp = 1; break;
+		case VERB_VERSION: doversion = 1; break;
+		case VERB_MENU:    domenu = 1; break;
+		case VERB_READ:    doretrieve = 1; single_ok = 1; break;
+		case VERB_SCAN:    doretrieve = 1; doscan = 1; break;
+		}
+	}
+	atexit(at_exit_cleanup);
 
 	/* read command line arguments */
 	while ((ch = getopt_long(argc, argv, "hVMeErmftp:s:S:i:I:k:d:D:K:x:F:",
@@ -1061,8 +1199,91 @@ main(int argc, char **argv)
 	argc -= optind;
 	argv += optind;
 
+	if (verb == VERB_HIDE && !dohelp && !doversion && !domenu) {
+		if (data == NULL && argc >= 2 && argc <= 3) {
+			/* hide <message|text> <cover> [out] */
+			if (access(argv[0], R_OK) == 0)
+				data = (u_char *)argv[0];
+			else
+				data = (u_char *)literal_message_file(argv[0]);
+			argv++;
+			argc--;
+		}
+		if (data != NULL && argc == 1) {
+			/* hide <cover>: invent an output name, cover-hidden.ext */
+			char *dot = strrchr(argv[0], '.');
+			char *slash = strrchr(argv[0], '/');
+
+			if (dot == NULL || (slash != NULL && dot < slash)) {
+				ui_err("name the output file: %s hide <message> "
+				    "<cover> <output>\n", progname);
+				exit(1);
+			}
+			snprintf(defout, sizeof(defout), "%.*s-hidden%s",
+			    (int)(dot - argv[0]), argv[0], dot);
+			argv[1] = defout;
+			argv[2] = NULL;
+			argc = 2;
+		}
+		if (data == NULL || argc != 2) {
+			ui_err("usage: %s hide <message file or text> <cover image> "
+			    "[output image]\n", progname);
+			exit(1);
+		}
+	}
+
+	if (doscan) {
+		if (argc < 1) {
+			ui_err("usage: %s scan [-k key] <image>...\n", progname);
+			exit(1);
+		}
+		scan_variants = doerror ? 1 : 2;	/* plain, then error-correcting */
+	}
+
  aftergetop:
-	if ((argc != 2 && argc != 0) ||
+	if (doscan && !scan_child) {
+		int k, status;
+		pid_t pid;
+
+		fflush(NULL);
+		for (k = 0; k < argc; k++) {
+			int found = 0;
+
+			if (get_handler(argv[k]) == NULL) {
+				ui_print(stderr, "{yel}skip{/}  %s {dim}(not a JPEG/PNM image){/}\n",
+				    argv[k]);
+				continue;
+			}
+			for (scan_variant = 0; scan_variant < scan_variants && !found;
+			    scan_variant++) {
+				pid = fork();
+				if (pid < 0) {
+					ui_err("fork failed: %s\n", strerror(errno));
+					exit(1);
+				}
+				if (pid == 0) {
+					/* child: carry on as a quiet `read` of this file */
+					scan_child = 1;
+					argv += k;
+					argc = 1;
+					if (doerror || scan_variant == 1)
+						doerror = 1;
+					goto aftergetop;
+				}
+				if (waitpid(pid, &status, 0) == pid &&
+				    WIFEXITED(status) && WEXITSTATUS(status) == 0)
+					found = 1;
+			}
+			if (found)
+				nfound++;
+			else
+				ui_print(stderr, "{dim}none{/}  %s {dim}(no message with this key){/}\n",
+				    argv[k]);
+		}
+		exit(nfound ? 0 : 1);
+	}
+
+	if ((argc != 2 && argc != 0 && !(argc == 1 && (single_ok || scan_child))) ||
 	    (extractonly && argc != 2) ||
 	    (!doretrieve && !extractonly && data == NULL)) {
 		if (!doretrieve && !extractonly && data == NULL && argc == 0)
@@ -1074,7 +1295,7 @@ main(int argc, char **argv)
 		exit(1);
 	}
 
-	if (argc == 2) {
+	if (argc >= 1) {
 		srch = get_handler(argv[0]);
 		if (srch == NULL) {
 			ui_err("Unknown data type of %s\n", argv[0]);
@@ -1093,12 +1314,23 @@ main(int argc, char **argv)
 			perror("fopen");
 			exit(1);
 		}
-		fout = fopen(argv[1], "wb");
-		if (fout == NULL) {
-			ui_err("Can't open output file '%s': ", argv[1]);
-			perror("fopen");
-			exit(1);
-		}
+		if (argc == 2) {
+			fout = fopen(argv[1], "wb");
+			if (fout == NULL) {
+				ui_err("Can't open output file '%s': ", argv[1]);
+				perror("fopen");
+				exit(1);
+			}
+			cleanup_path = argv[1];	/* removed again if we fail */
+		} else if (scan_child) {
+			fout = tmpfile();
+			if (fout == NULL)
+				exit(1);
+			scan_saved_fd = dup(STDERR_FILENO);
+			if (freopen("/dev/null", "w", stderr) == NULL)
+				exit(1);
+		} else
+			fout = stdout;
 	} else {
 		fin = stdin;
 		fout = stdout;
@@ -1124,6 +1356,7 @@ main(int argc, char **argv)
 		bits = htonl(bitmap.bits);
 		fwrite(&bits, 1, sizeof(int), fout);
 		fwrite(bitmap.bitmap, bitmap.bytes, sizeof(char), fout);
+		cleanup_path = NULL;
 		exit (1);
 	} else if (doretrieve)
 		/* Wen extracting get the bitmap from the source handler */
@@ -1273,6 +1506,39 @@ main(int argc, char **argv)
 
 		fwrite(data, datalen, sizeof(u_char), fout);
 		free(data);
+
+		if (scan_child) {
+			FILE *rep = fdopen(scan_saved_fd, "w");
+
+			if (rep == NULL)
+				exit(1);
+			fflush(fout);
+			rewind(fout);
+			{
+				int c0, text = 1, maybe;
+				long cnt = 0, ok = 0;
+
+				while (cnt < 60 && (c0 = fgetc(fout)) != EOF) {
+					cnt++;
+					if (c0 == '\n' || c0 == '\r' || c0 == '\t' ||
+					    (c0 >= 32 && c0 <= 126))
+						ok++;
+				}
+				text = cnt > 0 && ok * 10 >= cnt * 9;
+				maybe = !text;
+				if (maybe)
+					ui_print(rep, "{yel}{b}MAYBE{/} %s {dim}(%d bytes%s){/}\n",
+					    argv[0], datalen,
+					    doerror ? ", error-correcting" : "");
+				else
+					ui_print(rep, "{grn}{b}FOUND{/} %s {dim}(%d bytes%s){/}\n",
+					    argv[0], datalen,
+					    doerror ? ", error-correcting" : "");
+			}
+			print_preview(rep, fout, datalen);
+			fflush(rep);
+			exit(0);
+		}
 	}
 
 	free(bitmap.bitmap);
@@ -1280,6 +1546,7 @@ main(int argc, char **argv)
 
 	free_pnm(image);
 
+	cleanup_path = NULL;	/* success: keep the output file */
 	return 0;
 }
 

@@ -18,6 +18,7 @@ and an interactive menu. Written in C, built with GNU autotools.
 ./setup.sh uninstall      # remove what setup.sh installed
 make check                # runs tests/*.sh (jpg, pnm, ppm round-trips + seek_script)
 src/larpguess --help
+src/larpguess hide|read|scan ...   # command words handled in main() (parse_verb); classic -d/-r still work
 ```
 
 `setup.sh` replaced `autogen.sh`. It re-execs itself under bash when started with `sh`, so

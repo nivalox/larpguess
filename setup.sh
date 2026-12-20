@@ -117,7 +117,7 @@ ask() {
 # ----------------------------- progress bar ---------------------------------
 
 CURSOR_HIDDEN=0
-cursor_show() { [ "$CURSOR_HIDDEN" = 1 ] && printf '\033[?25h' && CURSOR_HIDDEN=0; return 0; }
+cursor_show() { [ "$CURSOR_HIDDEN" = 1 ] && printf '\033[?25h\033[?7h' && CURSOR_HIDDEN=0; return 0; }
 cursor_hide() { printf '\033[?25l'; CURSOR_HIDDEN=1; }
 CHILD_PID=
 on_interrupt() {
@@ -149,6 +149,33 @@ bar() {
     printf '%s' "$out"
 }
 
+# Terminal width, re-read now and then so rotating the phone/resizing works.
+term_cols() {
+    local c=
+    c=$(stty size 2>/dev/null </dev/tty | cut -d' ' -f2)
+    case "$c" in ''|*[!0-9]*) c=${COLUMNS:-}; esac
+    case "$c" in ''|*[!0-9]*) c=$(tput cols 2>/dev/null) ;; esac
+    case "$c" in ''|*[!0-9]*|0) c=80 ;; esac
+    echo "$c"
+}
+
+# draw_status SYMBOL COLOR PERCENT|FAILED DESC SECONDS [newline]
+# Draws ONE line that is always shorter than the terminal width, so \r can
+# really return to its start (a line that wraps makes every redraw a new row).
+draw_status() {
+    local sym=$1 col=$2 pct=$3 desc=$4 secs=$5 nl=${6:-} cols w room pcttxt
+    cols=${TERM_COLS:-80}
+    w=30; [ $((cols - 33)) -lt $w ] && w=$((cols - 33))   # keep ~14 columns for the name
+    [ "$w" -lt 6 ] && w=6
+    room=$((cols - 1 - (w + 19)))
+    if [ "$room" -lt 4 ]; then desc=
+    elif [ ${#desc} -gt "$room" ]; then desc="${desc:0:room-3}..."; fi
+    if [ "$pct" = FAILED ]; then pcttxt=" FAIL"; pct=0; else pcttxt=$(printf '%3d%%' "$pct"); fi
+    printf '\r\033[K %s%s%s [%s%s%s] %s %s %s(%ss)%s%s' \
+        "$col" "$sym" "$C_0" "$col" "$(bar "$pct" "$w")" "$C_0" \
+        "$pcttxt" "$desc" "$C_D" "$secs" "$C_0" "$nl"
+}
+
 # stage_percent KIND LOG_OFFSET -> 0..99 estimate of how far a stage is
 stage_percent() {
     local kind=$1 off=$2 n pct
@@ -172,7 +199,7 @@ stage_percent() {
 #   also appended to setup.log).
 STAGE_RESULT_RC=0
 run_logged() {
-    local desc=$1 kind=generic start off pct spin='|/-\' i=0 rc t0 secs width=30
+    local desc=$1 kind=generic start off pct spin='|/-\' i=0 rc t0 secs
     shift
     case "${1:-}" in make|generic) kind=$1; shift ;; esac
 
@@ -197,12 +224,13 @@ run_logged() {
 
     if [ "$FANCY" = 1 ]; then
         cursor_hide
+        printf '\033[?7l'                      # no auto-wrap while drawing
+        TERM_COLS=$(term_cols)
         while kill -0 "$CHILD_PID" 2>/dev/null; do
             pct=$(stage_percent "$kind" "$off")
-            printf '\r\033[K %s%c%s [%s%s%s] %3d%%  %s %s(%ss)%s' \
-                "$C_C" "${spin:i%4:1}" "$C_0" "$C_G" "$(bar "$pct" "$width")" "$C_0" \
-                "$pct" "$desc" "$C_D" "$((SECONDS - t0))" "$C_0"
+            draw_status "${spin:i%4:1}" "$C_C" "$pct" "$desc" "$((SECONDS - t0))"
             i=$((i + 1))
+            [ $((i % 20)) -eq 0 ] && TERM_COLS=$(term_cols)
             sleep 0.1
         done
     else
@@ -214,8 +242,8 @@ run_logged() {
 
     if [ "$rc" -eq 0 ]; then
         if [ "$FANCY" = 1 ]; then
-            printf '\r\033[K %s%s%s [%s%s%s] 100%%  %s %s(%ss)%s\n' \
-                "$C_G" "+" "$C_0" "$C_G" "$(bar 100 "$width")" "$C_0" "$desc" "$C_D" "$secs" "$C_0"
+            draw_status "+" "$C_G" 100 "$desc" "$secs" $'\n'
+            printf '\033[?7h'
             cursor_show
         else
             printf '    done: %s (%ss)\n' "$desc" "$secs"
@@ -223,8 +251,8 @@ run_logged() {
         return 0
     fi
 
-    [ "$FANCY" = 1 ] && { printf '\r\033[K %sx%s [%s%s%s] FAILED  %s\n' \
-        "$C_R" "$C_0" "$C_R" "$(bar 0 "$width")" "$C_0" "$desc"; cursor_show; }
+    [ "$FANCY" = 1 ] && { draw_status "x" "$C_R" FAILED "$desc" "$secs" $'\n'
+        printf '\033[?7h'; cursor_show; }
     echo "--- last lines of $LOG_FILE ---" >&2
     tail -n 25 "$LOG_FILE" >&2
     die "$desc failed (exit $rc) - full log: $LOG_FILE  (re-run with --detail to watch it live)"
@@ -363,7 +391,7 @@ STAGE_K=60 run_logged "Configuring" ./configure
 OBJ_TOTAL=$(count_make_objects)
 run_logged "Compiling (make -j$JOBS)" make make -j"$JOBS"
 [ -x src/larpguess ] || die "build finished but src/larpguess is missing"
-ok "build successful: $(src/larpguess --version 2>&1 | grep -m1 -i larpguess || echo larpguess)"
+ok "build successful: $(src/larpguess --version 2>&1 | grep -m1 -i larpguess | sed 's/ - .*//' || echo larpguess)"
 
 if [ "$RUN_CHECK" = 1 ]; then
     STAGE_K=25 run_logged "Running tests (make check)" generic make check
@@ -453,7 +481,7 @@ if [ "$on_path" = 0 ]; then
 fi
 
 if "$bindir/larpguess" --version >/dev/null 2>&1; then
-    ok "verified: $("$bindir/larpguess" --version 2>&1 | grep -m1 -i larpguess)"
+    ok "verified: $("$bindir/larpguess" --version 2>&1 | grep -m1 -i larpguess | sed 's/ - .*//')"
 else
     warn "installed, but '$bindir/larpguess --version' did not run cleanly"
 fi

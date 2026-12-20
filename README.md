@@ -42,6 +42,11 @@ larpguess -k "passphrase" -d secret.txt cover.jpg out.jpg
 larpguess -k "passphrase" -r out.jpg secret.out
 # or run it with no arguments in a terminal for the interactive menu
 larpguess
+
+# the same thing with the short commands
+larpguess hide -k "passphrase" secret.txt cover.jpg out.jpg
+larpguess read -k "passphrase" out.jpg secret.out
+larpguess scan -k "passphrase" *.jpg      # which of these hide something?
 ```
 
 If you chose not to install, call the binary directly: `src/larpguess ...`.
@@ -257,6 +262,19 @@ yourself first if it is large or sensitive, e.g. `tar czf - docs | gpg -c > secr
 The key is required to find the data: with a wrong key you get garbage or an
 error, not a hint that something is hidden.
 
+### Short commands: hide, read, scan
+
+The classic options always work. As an easier alternative, start with a command word:
+
+| Command (aliases) | Same as | Notes |
+| --- | --- | --- |
+| `hide <msg> <cover> [out]` (`embed`, `write`, `encode`) | `-d <msg> <cover> <out>` | `<msg>` is a file, or any other text which is then hidden as is: `larpguess hide "meet at 9" cover.jpg out.jpg`. Without `[out]` the result is saved as `cover-hidden.jpg`. |
+| `read <image> [out]` (`extract`, `reveal`, `decode`, `show`) | `-r <image> <out>` | Without `[out]` the message is printed to the screen. A failed read leaves no empty output file behind. |
+| `scan <image>...` (`check`, `probe`, `detect`) | - | Tries to read each image with your key (`-k`), with and without error correction, and reports `FOUND`, `MAYBE` (binary data, possibly a false positive) or `none`. It can only find messages hidden with that key. |
+| `menu`, `help`, `version` | `-M`, `-h`, `-V` | |
+
+All the usual options (`-k`, `-e`, `-p`, ...) go anywhere after the command word.
+
 ### Passphrases
 
 - `-k, --key <key>` on the command line is visible in `ps` and shell history.
@@ -337,6 +355,7 @@ Capital-letter options configure the second message.
 
 | Short | Long | Description |
 | --- | --- | --- |
+| `hide` / `read` / `scan` | - | Short commands, see [Short commands](#short-commands-hide-read-scan) |
 | `-d <file>` | `--data` | Embed this file |
 | `-D <file>` | `--data2` | Second file to embed |
 | `-r` | `--retrieve` | Extract a hidden message instead of embedding |
@@ -448,7 +467,8 @@ Read this before relying on LarpGuess for anything important.
 | `missing: autoreconf automake autoconf` | Install them as printed by the script, e.g. `pkg install autoconf automake libtool` on Termux. |
 | Build fails | Open `setup.log` (or re-run with `./setup.sh -d`). Include its last lines when reporting a bug. |
 | `larpguess: command not found` after install | The install directory is not on `PATH`. Run `source ~/.bashrc`, open a new terminal, or add `export PATH="$HOME/.local/bin:$PATH"`. |
-| `Unknown data type` | The file extension is not `.jpg`, `.ppm` or `.pnm`. Rename `.jpeg` to `.jpg`. |
+| `Unknown data type` | The file is not a JPEG/PPM/PNM image. `.jpg` and `.jpeg` are accepted, and other names are recognized by their content; an *output* file still needs a `.jpg`/`.jpeg`/`.ppm`/`.pnm` name. |
+| Extracted message has a wrong last character | Small images cannot always hold a message exactly; add `-e` when hiding **and** when reading, or use a bigger image. |
 | Message too large / `Failed to find embedding` | Use a bigger or noisier image, a higher `-p` quality, a smaller (compressed) message, or `--no-foil`. |
 | Extraction prints garbage or `Extracted datalen is too long` | Wrong key, wrong `-e` flag for the second message, or the image was modified after embedding. |
 | `Unsupported value range` | PNM must be 8-bit (max value 255). |

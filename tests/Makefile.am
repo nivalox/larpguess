@@ -1,9 +1,11 @@
 TESTS = embed_extract_jpg.sh \
+        aliases.sh \
         embed_extract_pnm.sh \
         embed_extract_ppm.sh \
         test_seek.sh
 
-CLEANFILES =  test-with-message.jpg \
+CLEANFILES =  alias-* \
+              test-with-message.jpg \
               test-with-message.pnm \
               test-with-message.ppm
 
