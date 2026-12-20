@@ -59,8 +59,9 @@ typedef struct _bitmap {
 	u_char *bitmap;		/* the bitmap */
 	u_char *locked;		/* bits that may not be modified */
 	u_char *metalock;	/* bits that have been used for foil */
-	char *detect;		/* relative detectability of changes */
-	char *data;		/* data associated with the bit */
+	signed char *detect;	/* relative detectability of changes (-1..2) */
+	signed char *data;	/* data associated with the bit; explicitly signed,
+				 * plain char is unsigned on aarch64 */
 	int bytes;		/* allocated bytes */
 	int bits;		/* number of bits in here */
 

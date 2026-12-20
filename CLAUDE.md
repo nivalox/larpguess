@@ -26,6 +26,9 @@ its first lines must stay POSIX-sh compatible; everything after may use bash fea
 to `setup.log` (git-ignored) and shows a progress bar per stage; `-d`/`--detail` (alias `-v`) streams the full output instead. Plain `autoreconf -i && ./configure && make`
 still works.
 
+- Coefficient arrays (`bitmap.data`, `bitmap.detect`) are `signed char` on purpose: plain `char` is unsigned on
+  aarch64 Linux/Android. Check portability on x86 with
+  `CFLAGS='-O0 -g -funsigned-char -fsanitize=address,undefined' ./setup.sh -n -c`.
 - Needs: a C compiler, `make`, `autoconf`, `automake`. CI (`.github/workflows/full-check.yml`)
   does build via `setup.sh`, `make clean`, rebuild, install/uninstall, `make check`.
 - `configure` copies `src/jpeg-6b-steg/jconfig.cfg` to `jconfig.h` (git-ignored, generated).

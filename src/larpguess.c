@@ -1426,7 +1426,7 @@ main(int argc, char **argv)
 			int n;
 			u_char cbit;
 			u_char *pbits = bitmap.bitmap;
-			char *bdata = bitmap.data;
+			signed char *bdata = bitmap.data;
 			u_char *plocked = bitmap.locked;
 
 			memset(steg_offset, 0, sizeof(steg_offset));

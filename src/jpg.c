@@ -80,6 +80,21 @@ extern int steg_foilfail;
 
 #define DCTMIN		100
 #define DCTENTRIES	256
+/* Map a stored coefficient (signed 8 bit, -128..127) to 0..255. The value is
+ * always converted through signed char first, so the result does not depend
+ * on whether plain char is signed on this platform. */
+#define DCT_OFFSET	128
+static inline int
+dct_index(int value)
+{
+	int idx = (signed char)value + DCT_OFFSET;
+
+	if (idx < 0)
+		idx = 0;
+	else if (idx >= DCTENTRIES)
+		idx = DCTENTRIES - 1;
+	return idx;
+}
 static int dctadjust[DCTENTRIES];
 
 #define DCTFREQRANGE	5000	/* Number of bits for which the below holds */
@@ -113,10 +128,10 @@ init_state(int state, int eval, bitmap *bitmap)
 }
 
 int
-preserve_single(bitmap *bitmap, int off, char coeff)
+preserve_single(bitmap *bitmap, int off, signed char coeff)
 {
 	int i;
-	char *data = bitmap->data;
+	signed char *data = bitmap->data;
 	u_char *pbits = bitmap->bitmap;
 	u_char *plock = bitmap->locked;
 	u_char *pmetalock = bitmap->metalock;
@@ -131,7 +146,7 @@ preserve_single(bitmap *bitmap, int off, char coeff)
 		if (data[i] == coeff) {
 			char cbit;
 
-			data[i] = coeff ^ 0x01;
+			data[i] = (signed char)(coeff ^ 0x01);
 
 			cbit = (unsigned char)coeff & 0x01;
 			WRITE_BIT(pbits, i, cbit ^ 0x01);
@@ -154,8 +169,8 @@ preserve_single(bitmap *bitmap, int off, char coeff)
 int
 preserve_jpg(bitmap *bitmap, int off)
 {
-	char coeff;
-	char *data = bitmap->data;
+	signed char coeff;
+	signed char *data = bitmap->data;
 
 	if (off == -1) {
 		int res;
@@ -172,11 +187,11 @@ preserve_jpg(bitmap *bitmap, int off)
 
 		/* Calculate coefficent frequencies */
 		for (int i = 0; i < bitmap->bits; i++) {
-			dctfreq[data[i] + 127]++;
+			dctfreq[dct_index(data[i])]++;
 		}
 
-		int a = dctfreq[-1 + 127];
-		int b = dctfreq[-2 + 127];
+		int a = dctfreq[dct_index(-1)];
+		int b = dctfreq[dct_index(-2)];
 
 		if (a < b) {
 			fprintf(stderr, "Can not calculate estimate\n");
@@ -194,7 +209,7 @@ preserve_jpg(bitmap *bitmap, int off)
 
 			if (jpeg_eval)
 				fprintf(stderr, "Foil: %d :< %d\n",
-					i - 127, dctfreq[i]);
+					i - DCT_OFFSET, dctfreq[i]);
 		}
 
 		bitmap->maxcorrect = res;
@@ -205,7 +220,7 @@ preserve_jpg(bitmap *bitmap, int off)
 			while (dctadjust[i]) {
 				dctadjust[i]--;
 
-				coeff = i - 127;
+				coeff = (signed char)(i - DCT_OFFSET);
 
 				if (preserve_single(bitmap, bitmap->bits - 1,
 						    coeff) != -1)
@@ -219,17 +234,17 @@ preserve_jpg(bitmap *bitmap, int off)
 	}
 
 	/* We need to find this coefficient, and change it to data[off] */
-	coeff = data[off] ^ 0x01;
+	coeff = (signed char)(data[off] ^ 0x01);
 
-	if (dctadjust[data[off] + 127]) {
+	if (dctadjust[dct_index(data[off])]) {
 		/* But we are still missing compensation for the opposite */
-		dctadjust[data[off] + 127]--;
+		dctadjust[dct_index(data[off])]--;
 		dctpending--;
 		return (0);
 	}
 
-	if (dctadjust[coeff + 127] < dctfreq[coeff + 127]) {
-		dctadjust[coeff + 127]++;
+	if (dctadjust[dct_index(coeff)] < dctfreq[dct_index(coeff)]) {
+		dctadjust[dct_index(coeff)]++;
 		dctpending++;
 		return (0);
 	}
@@ -242,7 +257,7 @@ preserve_jpg(bitmap *bitmap, int off)
 	}
 
 	/* We have one too many of this */
-	dctadjust[coeff + 127]++;
+	dctadjust[dct_index(coeff)]++;
 	dctpending++;
 
 	return (-1);
@@ -267,8 +282,7 @@ finish_state(void)
 	tbitmap.metalock = checkedmalloc(tbitmap.bytes);
 
 	for (i = 0; i < off; i++) {
-		/* plain char is unsigned on some ABIs (e.g. aarch64 Linux/Android) */
-		signed char temp = abs((signed char)tbitmap.data[i]);
+		int temp = abs(tbitmap.data[i]);
 		if (temp >= JPG_THRES_MAX)
 			tbitmap.detect[i] = -1;
 		else if (temp >= JPG_THRES_LOW)
@@ -295,7 +309,7 @@ steg_use_bit (unsigned short temp)
 	switch (jpeg_state) {
 	case JPEG_READING:
 		WRITE_BIT(tbitmap.bitmap, off, temp & 0x1);
-		tbitmap.data[off] = temp;
+		tbitmap.data[off] = (signed char)temp;
 
 		if ((short)temp < dctmin)
 			dctmin = (short)temp;
@@ -306,7 +320,7 @@ steg_use_bit (unsigned short temp)
 
 		if (off >= tbitmap.bits) {
 			u_char *buf;
-			char *dbuf;
+			signed char *dbuf;
 
 			tbitmap.bytes += 256;
 			tbitmap.bits += 256 * 8;
