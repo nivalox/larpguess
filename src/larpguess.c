@@ -164,10 +164,12 @@ steg_adjust_errors(bitmap *bitmap, int flags)
 			if (detect[n] < bitmap->detect[steg_err_buf[i]])
 				break;
 		if (n < j - 1) {
+			/* shift n..j-2 up by one; moving j - n entries wrote
+			 * one element past the end when the arrays were full */
 			memmove(detect + n + 1, detect + n,
-				(j - n) * sizeof(int));
+				(j - n - 1) * sizeof(int));
 			memmove(priority + n + 1, priority + n,
-				(j - n) * sizeof(int));
+				(j - n - 1) * sizeof(int));
 		}
 		if (n < j) {
 			priority[n] = steg_err_buf[i];

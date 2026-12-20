@@ -5,34 +5,55 @@
 > LarpGuess is a fork of [OutGuess](https://github.com/resurrecting-open-source-projects/outguess)
 > 0.4 (Niels Provos and others). It keeps the same embedding format and
 > license, and adds C23 / modern toolchain fixes, colored output, long
-> options and an interactive menu.
+> options, an interactive menu and a one-step `setup.sh` installer.
+
+## Table of contents
+
+1. [Quick start](#quick-start)
+2. [What is LarpGuess?](#what-is-larpguess)
+3. [Installation](#installation)
+   - [setup.sh](#setupsh-recommended) / [options](#setupsh-options) / [Termux](#termux-android) / [manual build](#manual-build) / [uninstall](#uninstalling)
+4. [Usage](#usage)
+   - [Hide and extract](#hide-and-extract-a-message) / [Passphrases](#passphrases) / [Formats and capacity](#supported-formats-and-capacity) / [JPEG quality](#jpeg-quality) / [Two messages](#two-messages-plausible-deniability) / [Interactive menu](#interactive-menu) / [Scripting](#scripting-and-color)
+5. [Option reference](#option-reference)
+6. [Recipes](#recipes)
+7. [Helper programs](#helper-programs)
+8. [How it works](#how-it-works)
+9. [Security notes and limitations](#security-notes-and-limitations)
+10. [Troubleshooting](#troubleshooting)
+11. [Testing](#testing)
+12. [Development](#development)
+13. [Embedded modified JPEG library](#embedded-modified-jpeg-library)
+14. [Acknowledgments](#acknowledgments) / [Author](#author)
 
 ## Quick start
 
 ```sh
-./autogen.sh && ./configure && make
-# hide a file
-src/larpguess -k "passphrase" -d secret.txt cover.jpg out.jpg
-# read it back
-src/larpguess -k "passphrase" -r out.jpg secret.out
-# or just run it in a terminal for the interactive menu
-src/larpguess
+git clone https://github.com/nivalox/larpguess && cd larpguess
+./setup.sh                 # builds it, then offers to install the `larpguess` command
 ```
 
-`larpguess --help` lists every option (long forms included). Colors are used
-on terminals only; use `--color=never` or `NO_COLOR=1` to turn them off. The
-passphrase can also come from `$LARPGUESS_KEY` so it stays out of the process
-list. The old `outguess` options are unchanged. The helper programs are
-installed as `larpguess-histogram` and `seek_script`.
+Then:
+
+```sh
+# hide a file inside a picture
+larpguess -k "passphrase" -d secret.txt cover.jpg out.jpg
+# read it back
+larpguess -k "passphrase" -r out.jpg secret.out
+# or run it with no arguments in a terminal for the interactive menu
+larpguess
+```
+
+If you chose not to install, call the binary directly: `src/larpguess ...`.
 
 ## What is LarpGuess?
 
-Larpguess is a universal steganographic tool that allows the insertion of hidden
+LarpGuess is a universal steganographic tool that allows the insertion of hidden
 information into the redundant bits of data sources. The nature of the data
-source is irrelevant to the core of larpguess. The program relies on data
+source is irrelevant to the core of LarpGuess. The program relies on data
 specific handlers that will extract redundant bits and write them back after
-modification. Currently only the PPM (Portable Pixel Map), PNM (Portable  Any
-Map), and JPEG image formats are supported, although larpguess could use any
+modification. Currently only the PPM (Portable Pixel Map), PNM (Portable Any
+Map), and JPEG image formats are supported, although LarpGuess could use any
 kind of data, as long as a handler were provided.
 
 Steganography is the art and science of hiding that communication is happening.
@@ -46,10 +67,12 @@ degraded, its hidden nature is revealed, defeating the main purpose of
 Steganography.
 
 For JPEG images, LarpGuess preserves statistics based on frequency counts. As a
-result, no known statistical test is able to detect the presence of
-steganographic content. Before embedding data into an image, the LarpGuess
-system can determine the maximum message size that can be hidden while still
-being able to maintain statistics based on frequency counts.
+result, tests based on those frequency counts are not able to detect the
+presence of steganographic content (see
+[Security notes](#security-notes-and-limitations) for what that does and does
+not cover). Before embedding data into an image, LarpGuess can determine the
+maximum message size that can be hidden while still being able to maintain
+statistics based on frequency counts.
 
 LarpGuess uses a generic iterator object to select which bits in the data should
 be modified. A seed can be used to modify the behavior of the iterator. It is
@@ -78,11 +101,6 @@ Storing bitmap into data...
 Writing foil/dscf0001.jpg....
 ```
 
-The simple example script `seek_script` uses LarpGuess to select an image that
-fits the data we want to hide the best, yielding the lowest number of changed
-bits. Because we do not care about the actual content of the cover data we
-send, this is a very viable approach.
-
 Additionally, LarpGuess allows to hide multiple messages in the data. Thus, it
 also provides plausible deniability. It keeps track of the bits that have been
 modified previously and locks them. A `(23,12,7)` Golay code is used for error
@@ -92,70 +110,399 @@ introduced to avoid modifying bits that have a high bias.
 Currently LarpGuess can insert only two different messages. This is an
 experimental feature.
 
-## Help this project ##
+### What the fork adds
+
+- `setup.sh`: one-step build, test and install (see below)
+- Builds cleanly with modern compilers (GCC and Clang, C23 / `-std=gnu23`),
+  including on 64-bit ARM where plain `char` is unsigned
+- Long options for everything (`--key`, `--data`, `--retrieve`, ...)
+- Colored status output on terminals (off for pipes, `NO_COLOR=1`, `--color=never`)
+- Passphrase from `$LARPGUESS_KEY` so it stays out of the process list
+- Interactive menu when started without arguments in a terminal
+- Installed helper names: `larpguess-histogram`, `seek_script`
+
+## Installation
+
+### setup.sh (recommended)
+
+`setup.sh` replaces the old `autogen.sh`. From the source directory:
+
+```sh
+./setup.sh
+```
+
+It works the same if you start it with `sh setup.sh`: it detects that it is not
+running under bash and re-launches itself with bash automatically.
+
+What it does, step by step:
+
+1. **Checks tools.** Needs `make`, a C compiler and, the first time,
+   `autoconf`, `automake` (`autoreconf`). If something is missing it prints the
+   package-manager command for your system (pkg, apt, dnf, pacman, apk, brew)
+   and stops.
+2. **Generates `configure`** (`autoreconf -i`) when it does not exist yet or
+   `configure.ac` is newer.
+3. **Configures and compiles** with parallel make. Output goes to `setup.log`
+   so the screen stays readable; if a step fails, the last lines of the log are
+   shown. Use `--verbose` to watch everything live.
+4. **Optionally runs the tests** (`--check`).
+5. **Asks whether to install `larpguess` as a real terminal command.** If you
+   say yes you pick where it goes:
+
+   | Choice | Location | Needs root |
+   | --- | --- | --- |
+   | 1 (default) | `~/.local` | no |
+   | 2 | `/usr/local` | uses `sudo` if the directory is not writable |
+   | 3 | any directory you type | depends |
+
+   On Termux the default is `$PREFIX` automatically. As root the default is `/usr/local`.
+6. **Fixes your `PATH` if needed.** If the install directory is not on `PATH`,
+   it offers to append an `export PATH=...` line to `~/.bashrc` or `~/.zshrc`
+   (never without asking), and then verifies the installed command runs.
+
+Installed files: `larpguess`, `larpguess-histogram`, `seek_script` (in
+`<prefix>/bin`) and the man pages (in `<prefix>/share/man/man1`).
+
+### setup.sh options
+
+| Option | Meaning |
+| --- | --- |
+| `-y`, `--yes` | Answer yes to every question and use the default prefix. Does not edit your shell rc file. |
+| `-n`, `--no-install` | Build only; do not ask about installing. |
+| `-c`, `--check` | Run `make check` after building. |
+| `-p`, `--prefix DIR` | Install prefix (skips the location question). |
+| `-j`, `--jobs N` | Parallel make jobs (default: number of CPUs). |
+| `-v`, `--verbose` | Print configure/make output instead of logging it. |
+| `clean` | Remove generated autotools files (only valid before `./configure` has been run; otherwise use `make distclean`). |
+| `uninstall` | Remove what this script installed (remembers the prefix in `.larpguess-prefix`). |
+| `-h`, `--help` | Show help. |
+
+Examples:
+
+```sh
+./setup.sh -c                       # build, run tests, then ask about installing
+./setup.sh -y                       # fully unattended install to the default location
+./setup.sh -y -p /opt/larpguess     # unattended, custom prefix
+./setup.sh -n                       # just build; binary is src/larpguess
+CC=clang ./setup.sh                 # pick a compiler
+```
+
+When stdin is not a terminal (CI, pipes) the script never blocks on questions:
+it uses the defaults, and only installs when you pass `--yes`.
+
+### Termux (Android)
+
+```sh
+pkg install clang make autoconf automake libtool git
+git clone https://github.com/nivalox/larpguess && cd larpguess
+./setup.sh
+```
+
+The install goes to `$PREFIX/bin`, which is already on `PATH`, so `larpguess`
+works in new and existing sessions right away. This build has been used on
+`aarch64-unknown-linux-android`.
+
+### Manual build
+
+If you prefer the classic autotools sequence:
+
+```sh
+autoreconf -i        # what setup.sh runs for you
+./configure
+make
+make check           # optional
+sudo make install    # or: make install prefix="$HOME/.local"
+```
+
+The bundled libjpeg needs a `jconfig.h`. `./configure` creates it from
+`src/jpeg-6b-steg/jconfig.cfg` for you (the `--with-generic-jconfig` switch is
+still accepted for compatibility but is no longer needed). If you want a custom
+one, pick a template (`head -n 1 src/jpeg-6b-steg/jconfig.*`), copy it to
+`src/jpeg-6b-steg/jconfig.h` and edit it *after* `./configure`.
+
+LarpGuess has been tested on OpenBSD, Linux (x86-64 and aarch64), Android
+(Termux), Solaris and AIX.
+
+### Uninstalling
+
+```sh
+./setup.sh uninstall        # uses the prefix saved at install time
+./setup.sh uninstall -p /usr/local
+```
+
+or `make uninstall prefix=<where you installed>`. Any PATH line added to your
+shell rc file is left in place (it is harmless).
+
+## Usage
+
+```
+larpguess [options] [<input file> [<output file>]]
+```
+
+By default LarpGuess embeds; with `-r` it retrieves. The data format is chosen
+from the file name extension (see [formats](#supported-formats-and-capacity)).
+
+### Hide and extract a message
+
+```sh
+# embed the contents of secret.txt into cover.jpg, writing out.jpg
+larpguess -k "correct horse battery" -d secret.txt cover.jpg out.jpg
+
+# extract it again into recovered.txt
+larpguess -k "correct horse battery" -r out.jpg recovered.txt
+```
+
+The message can be any file (text, an archive, ...). Compress and/or encrypt it
+yourself first if it is large or sensitive, e.g. `tar czf - docs | gpg -c > secret.bin`.
+The key is required to find the data: with a wrong key you get garbage or an
+error, not a hint that something is hidden.
+
+### Passphrases
+
+- `-k, --key <key>` on the command line is visible in `ps` and shell history.
+- Prefer the environment: `LARPGUESS_KEY="..." larpguess -d secret.txt cover.jpg out.jpg`
+  (or `read -rs LARPGUESS_KEY; export LARPGUESS_KEY`).
+- The same key must be used to embed and to retrieve. Keys are case sensitive.
+
+### Supported formats and capacity
+
+| Extension | Format | Notes |
+| --- | --- | --- |
+| `.jpg` | JPEG | Statistics-preserving; re-compressed on write (see quality below). Note: `.jpeg` is **not** recognised, rename it to `.jpg`. |
+| `.ppm`, `.pnm` | Portable Pixel Map / Any Map | 8-bit (max value 255), binary. Bigger files, simplest format. |
+
+With no file names LarpGuess works as a filter on PPM data (stdin to stdout).
+
+Capacity depends on the image. During embedding, LarpGuess prints
+`Extracting usable bits: N bits` and, for JPEG, `Correctable message size`. A
+hidden message must fit in clearly less than the usable bits (in the sample
+above 14 712 bits were stored in 40 059); the less of the capacity you use, the
+fewer bits change and the harder detection becomes. Photos with texture and
+noise carry more than flat images. If the message is too large, LarpGuess says
+so and stops without writing a file.
+
+### JPEG quality
+
+`-p, --param <quality>` sets the JPEG compression quality used when writing the
+output (75 to 100, default 75). Higher quality means more usable bits, but a
+larger file, and the output quality should look plausible for where the image
+came from.
+
+```sh
+larpguess -p 90 -k pass -d secret.txt cover.jpg out.jpg
+```
+
+Note that the input is decoded and re-encoded, so the output file is never
+byte-identical to the input apart from the hidden data.
+
+### Two messages (plausible deniability)
+
+LarpGuess can hide a second message under a second key. Options written in
+capital letters belong to the second message.
+
+```sh
+# embed two messages (error correction on the 2nd)
+larpguess -k "decoy pass" -d decoy.txt -E -K "real pass" -D real.txt cover.jpg out.jpg
+
+# retrieve the first
+larpguess -k "decoy pass" -r out.jpg first.txt
+# retrieve the second (note -e)
+larpguess -k "real pass" -e -r out.jpg second.txt
+```
+
+If someone forces you to reveal a key, you can give the first one. Only two
+messages are supported, and this feature is experimental. `-x, --derive <n>`
+lets LarpGuess derive up to `n` replacement keys for the second message when the
+chosen key cannot be embedded.
+
+### Interactive menu
+
+Run `larpguess` (or `larpguess --menu`) in a terminal with no arguments to get a
+guided menu for hiding and extracting without remembering options. When input or
+output is not a terminal the menu is not shown, so scripts are unaffected.
+
+### Scripting and color
+
+- Colors appear only on terminals. Force with `--color=always`, disable with
+  `--color=never`, `--no-color` or `NO_COLOR=1`.
+- With colors off, output is plain text, safe to parse.
+- Progress information is written to **stderr**, extracted data goes to the
+  output file (or stdout in filter mode).
+- Exit status is non-zero on errors (bad key format, missing file, message too
+  large, ...), so `larpguess ... || handle_error` works.
+
+## Option reference
+
+Capital-letter options configure the second message.
+
+| Short | Long | Description |
+| --- | --- | --- |
+| `-d <file>` | `--data` | Embed this file |
+| `-D <file>` | `--data2` | Second file to embed |
+| `-r` | `--retrieve` | Extract a hidden message instead of embedding |
+| `-k <key>` | `--key` | Passphrase (or `$LARPGUESS_KEY`) |
+| `-K <key>` | `--key2` | Passphrase for the second message |
+| `-e` / `-E` | `--ecc` / `--ecc2` | Use error-correcting encoding (first / second message) |
+| `-s <n>` / `-S <n>` | `--start` / `--start2` | Initial iterator seed; without `-i` no search is done |
+| `-i <n>` / `-I <n>` | `--iterations` / `--iterations2` | Upper limit (max 65535) for the search for a good seed |
+| `-x <n>` | `--derive` | Number of derived keys to try for the second message |
+| `-p <param>` | `--param` | Parameter for the output handler (JPEG quality 75-100) |
+| `-m` | `--mark` | Mark pixels that were modified (to visualise changes) |
+| `-t` | `--stats` | Print statistics on redundant bit usage; repeat for more detail |
+| `-F[+-]` | `--no-foil` | Statistical steganalysis foiling; on by default, `-F-` / `--no-foil` turns it off |
+| `-M` | `--menu` | Interactive menu |
+| | `--color[=auto\|always\|never]`, `--no-color` | Color control |
+| `-V` | `--version` | Print version |
+| `-h` | `--help` | Print help |
+
+Environment: `LARPGUESS_KEY` (passphrase), `NO_COLOR` (disable colors).
+`man larpguess` has the same information in man-page form.
+
+## Recipes
+
+```sh
+# 1. See how much a cover image can hold, without keeping the result
+larpguess -t -k x -d small.txt cover.jpg /tmp/probe.jpg
+
+# 2. Hide a whole directory
+tar czf - project/ | gpg --symmetric -o payload.gpg
+larpguess -k "pass" -d payload.gpg cover.jpg holiday.jpg
+
+# 3. Higher capacity JPEG output
+larpguess -p 95 -k "pass" -d payload.gpg cover.jpg holiday.jpg
+
+# 4. Passphrase not in the process list
+read -rs LARPGUESS_KEY; export LARPGUESS_KEY
+larpguess -d secret.txt cover.jpg out.jpg
+larpguess -r out.jpg secret.out
+
+# 5. Pick the best cover from a folder of JPEGs
+echo "my secret" > /tmp/fortune
+seek_script            # writes the best result to out.jpg
+
+# 6. Visualise what was changed
+larpguess -m -k pass -d secret.txt cover.ppm marked.ppm
+
+# 7. Use in a pipeline (PPM filter mode)
+cat cover.ppm | larpguess -k pass -d secret.txt > out.ppm
+```
+
+## Helper programs
+
+- **`seek_script`**: tries every `*.jpg` in the current directory with the
+  message in `/tmp/fortune` and keeps the image that needs the fewest changed
+  bits (copied to `out.jpg`). Because the cover content does not matter to
+  you, picking the best-fitting cover is a cheap way to improve stealth.
+  Edit the variables at the top of the script (`MESSAGE`, `FILES`, `ARGS`) to
+  adapt it.
+- **`larpguess-histogram`**: small analysis tool that reads a raw bit dump
+  (a 32-bit bit count followed by the bytes) and prints a histogram of bit
+  values and run lengths. Mainly useful when developing or studying the
+  embedding; most users will never need it.
+
+## How it works
+
+1. **Extract redundant bits** from the carrier: the low bits of pixel samples
+   for PPM/PNM, the quantised DCT coefficients for JPEG.
+2. **Encode the message** (optionally with a Golay error-correcting code) and
+   derive an RC4-style key stream and a bit iterator from your passphrase.
+3. **Choose which bits to touch**: the iterator walks the redundant bits in a
+   key-dependent pseudo-random order. LarpGuess tries many seeds (`-i`) and
+   keeps the one needing the fewest changes. The seed and message length are
+   stored in the data so the receiver can recover them with just the key.
+4. **Foil statistics** (JPEG, `-F`): bits that were not used for the message
+   are adjusted so the histogram of coefficient values stays as it was.
+5. **Write the carrier back**, for JPEG by re-compressing the modified
+   coefficients.
+
+Retrieval repeats steps 1-3 with the same key and decodes the stored message.
+
+## Security notes and limitations
+
+Read this before relying on LarpGuess for anything important.
+
+- **Steganography hides that a message exists; it does not replace encryption.**
+  Encrypt sensitive payloads yourself (for example with GnuPG or `age`) before
+  embedding.
+- The built-in key handling (MD5 plus an ARC4 key stream) is from 1999. It is
+  fine for obscuring the bit positions but is not modern cryptography. Use a
+  long random passphrase.
+- Frequency-count statistics are preserved, but steganalysis research has moved
+  on since OutGuess was written; modern classifiers use richer features. Treat
+  the "undetectable" claim as applying to simple histogram tests only, and keep
+  messages small relative to the capacity.
+- Use each cover image **once** and never publish the original next to the
+  modified file; comparing the two reveals the changes.
+- Re-saving, resizing, filtering or re-compressing the output (social media
+  uploads, messengers, ...) destroys the hidden data. Send the file as an
+  untouched file or archive.
+- The command-line `-k` option can leak your passphrase through `ps` and shell
+  history. Use `$LARPGUESS_KEY`.
+- The two-message mode is experimental.
+
+## Troubleshooting
+
+| Symptom | Likely cause / fix |
+| --- | --- |
+| `setup.sh: bash is required` | Install bash (`pkg install bash`, `apt install bash`), then re-run. |
+| `missing: autoreconf automake autoconf` | Install them as printed by the script, e.g. `pkg install autoconf automake libtool` on Termux. |
+| Build fails | Open `setup.log` (or re-run with `./setup.sh -v`). Include its last lines when reporting a bug. |
+| `larpguess: command not found` after install | The install directory is not on `PATH`. Run `source ~/.bashrc`, open a new terminal, or add `export PATH="$HOME/.local/bin:$PATH"`. |
+| `Unknown data type` | The file extension is not `.jpg`, `.ppm` or `.pnm`. Rename `.jpeg` to `.jpg`. |
+| Message too large / `Failed to find embedding` | Use a bigger or noisier image, a higher `-p` quality, a smaller (compressed) message, or `--no-foil`. |
+| Extraction prints garbage or `Extracted datalen is too long` | Wrong key, wrong `-e` flag for the second message, or the image was modified after embedding. |
+| `Unsupported value range` | PNM must be 8-bit (max value 255). |
+| Colors show up as `^[[32m` in a log file | Use `--color=never` or `NO_COLOR=1`. |
+| `make install` permission denied | Use `./setup.sh` (it uses sudo when needed) or pick a user prefix, `-p ~/.local`. |
+
+## Testing
+
+```sh
+make check          # or: ./setup.sh -c
+```
+
+The suite embeds `tests/message.txt` into the sample JPG, PNM and PPM images,
+extracts it and checks the text, and tests `seek_script`. CI runs a full build,
+install, uninstall and test cycle on every push (`.github/workflows/full-check.yml`).
+
+If you change the embedding code, also verify that the output is
+byte-identical to a build of the previous version for the same input and key,
+so existing images keep working.
+
+## Development
+
+Source layout:
+
+| Path | Purpose |
+| --- | --- |
+| `src/larpguess.c` | main program, embed/retrieve, option parsing |
+| `src/ui.c` | colors, status lines, interactive menu |
+| `src/jpg.c`, `src/pnm.c` | carrier handlers |
+| `src/iterator.c`, `src/arc.c`, `src/golay.c`, `src/md5.c` | bit selection, key stream, error correction, hashing |
+| `src/jpeg-6b-steg/` | bundled, patched libjpeg 6b |
+| `tests/` | shell tests run by `make check` |
+| `man/` | man pages (regenerated from `.txt` with `man/create-man.sh`, needs `txt2man`) |
+| `setup.sh` | build/install helper |
+
+Guidelines are in [CLAUDE.md](CLAUDE.md) (also useful for human contributors):
+keep builds warning-free on GCC and Clang, keep the embedding format
+compatible, and use `u_char` for raw bytes, `signed char` where signedness
+matters.
+
+## Help this project
 
 LarpGuess needs your help. **If you are a programmer** and want to help a nice
 project, this is your opportunity.
 
-The original LarpGuess went unmaintained; the source of the last version, 0.2,
-was [imported from Debian](https://snapshot.debian.org/package/larpguess/) or other
+The original OutGuess went unmaintained; the source of the last version, 0.2,
+was [imported from Debian](https://snapshot.debian.org/package/outguess/) or other
 repositories of the Internet. After, patches from Debian and elsewhere were
 applied to create the 0.2.1 release. The details of each release are registered
-in the [ChangeLog](ChangeLog) file. Now, LarpGuess is maintained by volunteers
-under [Resurrecting Open Source
+in the [ChangeLog](ChangeLog) file. Now, upstream OutGuess is maintained by
+volunteers under [Resurrecting Open Source
 Projects](https://github.com/resurrecting-open-source-projects).
 
-If you are interested in helping LarpGuess, read the [CONTRIBUTING.md](CONTRIBUTING.md) file.
-
-## Building
-
-### Prepare the `jpeg-6b-steg` library
-
-To do so, you need to choose (and potentially edit) an appropriate `jconfig.h`
-file. To get an idea which one you might want, have a look at their header
-comments.
-
-You might do so like this (POSIX only):
-
-```
-head -n 1 src/jpeg-6b-steg/jconfig.*
-```
-
-The default one is `jconfig.cfg`. You may use it like this:
-
-```
-cd jpeg-6b-steg
-ln -s jconfig.cfg jconfig.h
-cd ..
-```
-
-However, in LarpGuess 0.3 or newer, there is the option `--with-generic-jconfig`
-that will use `jconfig.cfg` automatically. See the *Build and install LarpGuess*
-section below.
-
-### Build and install LarpGuess
-
-LarpGuess has only been tested on OpenBSD, Linux, Solaris and AIX.
-
-If you manually edited `jconfig.h`, you must use the following command
-sequence:
-
-```
-./autogen.sh
-./configure
-make
-make install
-```
-
-Otherwise, if you prefer to use `jconfig.cfg` content as default for
-`jconfig.h`, without a manual action, you can use the following sequence:
-
-```
-./autogen.sh
-./configure --with-generic-jconfig
-make
-make install
-```
+If you are interested in helping, read the [CONTRIBUTING.md](CONTRIBUTING.md) file.
 
 ## Embedded modified JPEG library
 

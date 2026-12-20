@@ -12,20 +12,28 @@ and an interactive menu. Written in C, built with GNU autotools.
 ## Build, test, run
 
 ```sh
-./autogen.sh && ./configure && make   # autogen.sh runs `autoreconf -i`
-make check                            # runs tests/*.sh (jpg, pnm, ppm round-trips + seek_script)
+./setup.sh                # autoreconf -i, configure, make, then offers to install `larpguess`
+./setup.sh -n -c          # build only + run tests (no install prompt)
+./setup.sh -y -p DIR      # unattended install to DIR
+./setup.sh uninstall      # remove what setup.sh installed
+make check                # runs tests/*.sh (jpg, pnm, ppm round-trips + seek_script)
 src/larpguess --help
 ```
 
+`setup.sh` replaced `autogen.sh`. It re-execs itself under bash when started with `sh`, so
+its first lines must stay POSIX-sh compatible; everything after may use bash features. It logs
+to `setup.log` (git-ignored) unless `-v` is given. Plain `autoreconf -i && ./configure && make`
+still works.
+
 - Needs: a C compiler, `make`, `autoconf`, `automake`. CI (`.github/workflows/full-check.yml`)
-  does build, `make clean`, rebuild, install/uninstall, `make check`.
+  does build via `setup.sh`, `make clean`, rebuild, install/uninstall, `make check`.
 - `configure` copies `src/jpeg-6b-steg/jconfig.cfg` to `jconfig.h` (git-ignored, generated).
 - The bundled libjpeg is built through `src/Makefile.am` (`makefile.ansi`) with the
   compiler passed in as `CC`, so `-std=gnu23` etc. propagate to it.
 - Tests run from `tests/` and call `../src/larpguess`; they embed `message.txt` into the
   sample images and grep for the message after extraction.
 - Do not commit generated files (`configure`, `Makefile.in`, `config.h`, `jconfig.h`, ...).
-  `autogen.sh clean` / `make distclean` remove them.
+  `./setup.sh clean` (before configure) or `make distclean` remove them.
 
 ## Layout
 
@@ -41,6 +49,7 @@ src/larpguess --help
 | `src/md5.c/.h`, `src/err.c/.h` | Compiled only if the system lacks `MD5Update` / `warnx` |
 | `src/histogram.c` | `larpguess-histogram` helper |
 | `src/seek_script` | Shell helper installed as `seek_script` |
+| `setup.sh` | Build/test/install helper (see above) |
 | `src/jpeg-6b-steg/` | Vendored, patched IJG libjpeg 6b (see `doc/jpeg-6b-steg*.diff`) |
 | `man/` | Man pages (`create-man.sh` regenerates them from the `.txt` sources) |
 

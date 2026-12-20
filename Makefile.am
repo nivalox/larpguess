@@ -11,6 +11,7 @@ SUBDIRS = src tests
 man_MANS = man/larpguess.1 man/seek_script.1
 
 distclean-local:
+	rm -f setup.log .larpguess-prefix
 	rm -rf autom4te.cache \
                conf[a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9]
 	rm -f  aclocal.m4 compile config.* configure depcomp install-sh \
