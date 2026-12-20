@@ -1,5 +1,5 @@
 /*
- * Outguess - Universal Steganograpy Tool
+ * Larpguess - Universal Steganograpy Tool
  *
  * Copyright 1999-2001 Niels Provos <provos@citi.umich.edu>
  * Copyright 2002      Samuele Giovanni Tonon <samu@debian.org>
@@ -56,15 +56,17 @@
 #include <unistd.h>
 #include <math.h>
 #include <string.h>
+#include <getopt.h>
 
 #include "config.h"
 
 #include "arc.h"
-#include "outguess.h"
+#include "larpguess.h"
 #include "golay.h"
 #include "pnm.h"
 #include "jpg.h"
 #include "iterator.h"
+#include "ui.h"
 
 #ifndef MAP_FAILED
 /* Some Linux systems are missing this */
@@ -719,7 +721,7 @@ do_embed(bitmap *bitmap, u_char *filename, u_char *key, u_int klen,
 	j = steg_find(bitmap, &iter, &as, cfg->siter, cfg->siterstart,
 		      encdata, enclen, cfg->flags);
 	if (j < 0) {
-		fprintf(stderr, "Failed to find embedding.\n");
+		ui_err("Failed to find embedding.\n");
 		goto out;
 	}
 
@@ -780,29 +782,109 @@ munmap_file(u_char *data, int len)
 #endif /* HAVE_MMAP */
 }
 
+#ifdef VERSION
+#define LARP_VERSION VERSION
+#else
+#define LARP_VERSION "0.5"
+#endif
+
+enum { OPT_COLOR = 256, OPT_NOCOLOR, OPT_NOFOIL };
+
+static const struct option longopts[] = {
+	{ "help",       no_argument,       NULL, 'h' },
+	{ "version",    no_argument,       NULL, 'V' },
+	{ "menu",       no_argument,       NULL, 'M' },
+	{ "color",      optional_argument, NULL, OPT_COLOR },
+	{ "no-color",   no_argument,       NULL, OPT_NOCOLOR },
+	{ "data",       required_argument, NULL, 'd' },
+	{ "data2",      required_argument, NULL, 'D' },
+	{ "retrieve",   no_argument,       NULL, 'r' },
+	{ "extract",    no_argument,       NULL, 'r' },
+	{ "key",        required_argument, NULL, 'k' },
+	{ "key2",       required_argument, NULL, 'K' },
+	{ "ecc",        no_argument,       NULL, 'e' },
+	{ "ecc2",       no_argument,       NULL, 'E' },
+	{ "start",      required_argument, NULL, 's' },
+	{ "start2",     required_argument, NULL, 'S' },
+	{ "iterations", required_argument, NULL, 'i' },
+	{ "iterations2",required_argument, NULL, 'I' },
+	{ "param",      required_argument, NULL, 'p' },
+	{ "derive",     required_argument, NULL, 'x' },
+	{ "mark",       no_argument,       NULL, 'm' },
+	{ "stats",      no_argument,       NULL, 't' },
+	{ "no-foil",    no_argument,       NULL, OPT_NOFOIL },
+	{ "fourier",    no_argument,       NULL, 'f' },
+	{ NULL, 0, NULL, 0 }
+};
+
+static void
+print_version(FILE *f)
+{
+	ui_print(f, "{mag}{b}LarpGuess{/} %s {dim}- fork of OutGuess 0.4 "
+	    "Universal Stego 1999-2021 Niels Provos and others{/}\n",
+	    LARP_VERSION);
+}
+
+static void
+help_opt(FILE *f, const char *flags, const char *desc)
+{
+	ui_print(f, "  {grn}%-26s{/} %s\n", flags, desc);
+}
+
+void
+print_help(FILE *f, const char *progname)
+{
+	const char *prog = progname;
+	const char *slash = strrchr(progname, '/');
+
+	if (slash != NULL)
+		prog = slash + 1;
+
+	ui_banner(f);
+	print_version(f);
+	ui_print(f, "\n{b}{yel}USAGE{/}\n");
+	ui_print(f, "  %s {dim}[options]{/} [<input file> [<output file>]]\n", prog);
+	ui_print(f, "  %s {dim}(no arguments in a terminal opens the menu){/}\n", prog);
+
+	ui_print(f, "\n{b}{yel}MODES{/}\n");
+	help_opt(f, "-d, --data <file>", "embed <file> into the input image");
+	help_opt(f, "-r, --retrieve", "extract a hidden message from the input");
+	help_opt(f, "-M, --menu", "interactive menu");
+
+	ui_print(f, "\n{b}{yel}KEYS{/}\n");
+	help_opt(f, "-k, --key <key>", "passphrase (or set $LARPGUESS_KEY)");
+	help_opt(f, "-K, --key2 <key>", "passphrase for the 2nd dataset");
+	help_opt(f, "-D, --data2 <file>", "2nd dataset (plausible deniability)");
+
+	ui_print(f, "\n{b}{yel}TUNING{/}\n");
+	help_opt(f, "-e, --ecc / -E, --ecc2", "error correcting encoding (1st / 2nd)");
+	help_opt(f, "-s, --start <n>", "iteration start (-S, --start2: 2nd)");
+	help_opt(f, "-i, --iterations <n>", "iteration limit (-I, --iterations2)");
+	help_opt(f, "-x, --derive <n>", "number of key derivations to try");
+	help_opt(f, "-p, --param <param>", "parameter for the destination handler");
+	help_opt(f, "-m, --mark", "mark pixels that have been modified");
+	help_opt(f, "-t, --stats", "collect statistic information");
+	help_opt(f, "-F[+-], --no-foil", "statistical steganalysis foiling (default on)");
+#ifdef FOURIER
+	help_opt(f, "-f, --fourier", "fourier transform modified image");
+#endif /* FOURIER */
+
+	ui_print(f, "\n{b}{yel}GENERAL{/}\n");
+	help_opt(f, "--color[=auto|always|never]", "colored output (default auto)");
+	help_opt(f, "--no-color", "same as --color=never (also: $NO_COLOR)");
+	help_opt(f, "-V, --version", "print version and exit");
+	help_opt(f, "-h, --help", "print this help and exit");
+
+	ui_print(f, "\n{b}{yel}EXAMPLES{/}\n");
+	ui_print(f, "  {dim}# hide secret.txt in a photo{/}\n");
+	ui_print(f, "  %s -k \"my passphrase\" -d secret.txt cover.jpg out.jpg\n", prog);
+	ui_print(f, "  {dim}# read it back{/}\n");
+	ui_print(f, "  %s -k \"my passphrase\" -r out.jpg secret.out\n\n", prog);
+}
+
 int
 main(int argc, char **argv)
 {
-	char version[] = "OutGuess 0.4 Universal Stego 1999-2021 Niels Provos and others";
-	char usage[] = "%s\n\n%s [options] [<input file> [<output file>]]\n"
-		"\t-h           print this usage help text and exit\n"
-		"\t-[sS] <n>    iteration start, capital letter for 2nd dataset\n"
-		"\t-[iI] <n>    iteration limit\n"
-		"\t-[kK] <key>  key\n"
-		"\t-[dD] <name> filename of dataset\n"
-		"\t-[eE]        use error correcting encoding\n"
-		"\t-p <param>   parameter passed to destination data handler\n"
-		"\t-r           retrieve message from data\n"
-		"\t-x <n>       number of key derivations to be tried\n"
-		"\t-m           mark pixels that have been modified\n"
-		"\t-t           collect statistic information\n"
-		"\t-F[+-]       turns statistical steganalysis foiling on/off.\n"
-		"\t             The default is on.\n"
-#ifdef FOURIER
-		"\t-f           fourier transform modified image\n"
-#endif /* FOURIER */
-		;
-
 	char *progname;
 	FILE *fin = stdin, *fout = stdout;
 	image *image;
@@ -820,8 +902,9 @@ main(int argc, char **argv)
 	struct arc4_stream as, tas;
 	char mark = 0, doretrieve = 0;
 	char doerror = 0, doerror2 = 0;
-	char *cp;
+	char *cp, *envkey;
 	int extractonly = 0, foil = 1;
+	int dohelp = 0, doversion = 0, domenu = 0;
 #ifdef FOURIER
 	char dofourier = 0;
 #endif /* FOURIER */
@@ -832,11 +915,18 @@ main(int argc, char **argv)
 	memset(&cfg1, 0, sizeof(cfg1));
 	memset(&cfg2, 0, sizeof(cfg2));
 
-        if (strchr(argv[0], '/'))
-                cp = strrchr(argv[0], '/') + 1;
-        else
-                cp = argv[0];
-	if (!strcmp("outguess-extract", cp)) {
+	envkey = getenv("LARPGUESS_KEY");
+	if (envkey != NULL && *envkey != '\0')
+		key = envkey;
+
+	if (argc == 1 && isatty(STDIN_FILENO) && isatty(STDERR_FILENO))
+		domenu = 1;
+
+	if (strchr(argv[0], '/'))
+		cp = strrchr(argv[0], '/') + 1;
+	else
+		cp = argv[0];
+	if (!strcmp("larpguess-extract", cp)) {
 		extractonly = 1;
 		doretrieve = 1;
 		argv++;
@@ -845,11 +935,35 @@ main(int argc, char **argv)
 	}
 
 	/* read command line arguments */
-	while ((ch = getopt(argc, argv, "heErmftp:s:S:i:I:k:d:D:K:x:F:")) != -1)
-		switch((char)ch) {
+	while ((ch = getopt_long(argc, argv, "hVMeErmftp:s:S:i:I:k:d:D:K:x:F:",
+	    longopts, NULL)) != -1)
+		switch (ch) {
 		case 'h':
-			fprintf(stderr, usage, version, argv[0]);
-			exit(0);
+			dohelp = 1;
+			break;
+		case 'V':
+			doversion = 1;
+			break;
+		case 'M':
+			domenu = 1;
+			break;
+		case OPT_COLOR: {
+			int mode = ui_parse_mode(optarg);
+
+			if (mode < 0) {
+				ui_err("invalid --color value '%s' "
+				    "(use auto, always or never)\n", optarg);
+				exit(1);
+			}
+			ui_set_mode(mode);
+			break;
+		}
+		case OPT_NOCOLOR:
+			ui_set_mode(UI_COLOR_NEVER);
+			break;
+		case OPT_NOFOIL:
+			foil = 0;
+			break;
 		case 'F':
 			if (optarg[0] == '-')
 				foil = 0;
@@ -893,10 +1007,10 @@ main(int argc, char **argv)
 			mark = 1; /* Mark bytes we modified with 255 */
 			break;
 		case 'd':
-			data = optarg;
+			data = (u_char *)optarg;
 			break;
 		case 'D':
-			data2 = optarg;
+			data2 = (u_char *)optarg;
 			break;
 		case 'e':
 			doerror = 1;
@@ -905,9 +1019,22 @@ main(int argc, char **argv)
 			doerror2 = 1;
 			break;
 		default:
-			fprintf(stderr, usage, version, argv[0]);
+			ui_err("try '%s --help' for usage\n", progname);
 			exit(1);
 		}
+
+	if (dohelp) {
+		print_help(stdout, progname);
+		exit(0);
+	}
+	if (doversion) {
+		print_version(stdout);
+		exit(0);
+	}
+	if (domenu) {
+		menu_run(progname);
+		exit(0);
+	}
 
 	argc -= optind;
 	argv += optind;
@@ -916,35 +1043,37 @@ main(int argc, char **argv)
 	if ((argc != 2 && argc != 0) ||
 	    (extractonly && argc != 2) ||
 	    (!doretrieve && !extractonly && data == NULL)) {
-		fprintf(stderr, usage, version, progname);
+		if (!doretrieve && !extractonly && data == NULL && argc == 0)
+			ui_err("nothing to do: give a message with -d or use -r "
+			    "to extract\n");
+		else
+			ui_err("expected <input file> and <output file>\n");
+		ui_info("try '%s --help' for usage\n", progname);
 		exit(1);
 	}
 
 	if (argc == 2) {
 		srch = get_handler(argv[0]);
 		if (srch == NULL) {
-			fprintf(stderr, "Unknown data type of %s\n", argv[0]);
+			ui_err("Unknown data type of %s\n", argv[0]);
 			exit (1);
 		}
 		if (!doretrieve) {
 			dsth = get_handler(argv[1]);
 			if (dsth == NULL) {
-				fprintf(stderr, "Unknown data type of %s\n",
-					argv[1]);
+				ui_err("Unknown data type of %s\n", argv[1]);
 				exit (1);
 			}
 		}
 		fin = fopen(argv[0], "rb");
 		if (fin == NULL) {
-			fprintf(stderr, "Can't open input file '%s': ",
-				argv[0]);
+			ui_err("Can't open input file '%s': ", argv[0]);
 			perror("fopen");
 			exit(1);
 		}
 		fout = fopen(argv[1], "wb");
 		if (fout == NULL) {
-			fprintf(stderr, "Can't open output file '%s': ",
-				argv[1]);
+			ui_err("Can't open output file '%s': ", argv[1]);
 			perror("fopen");
 			exit(1);
 		}
@@ -961,7 +1090,7 @@ main(int argc, char **argv)
 		init_golay();
 	}
 
-	fprintf(stderr, "Reading %s....\n", argv[0]);
+	ui_print(stderr, "{cyn}Reading{/} %s....\n", argv[0]);
 	image = srch->read(fin);
 
 	if (extractonly) {
@@ -983,7 +1112,7 @@ main(int argc, char **argv)
 		/* When embedding the destination format determines the bits */
 		dsth->get_bitmap(&bitmap, image, 0);
 	}
-	fprintf(stderr, "Extracting usable bits:   %d bits\n", bitmap.bits);
+	ui_print(stderr, "{cyn}Extracting usable bits:{/}   %d bits\n", bitmap.bits);
 
 	if (doerror)
 		cfg1.flags |= STEG_ERROR;
@@ -1028,7 +1157,7 @@ main(int argc, char **argv)
 			}
 
 			if (j < 0) {
-				fprintf(stderr, "Failed to find embedding.\n");
+				ui_err("Failed to find embedding.\n");
 				exit (1);
 			}
 
@@ -1093,7 +1222,7 @@ main(int argc, char **argv)
 				mean, sqrt(dev / (count - 1)));
 		}
 
-		fprintf(stderr, "Total bits changed: %d (change %d + bias %d)\n",
+		ui_print(stderr, "{grn}{b}Total bits changed:{/} %d (change %d + bias %d)\n",
 			cumres.changed + cumres.bias,
 			cumres.changed, cumres.bias);
 		fprintf(stderr, "Storing bitmap into data...\n");
@@ -1105,7 +1234,7 @@ main(int argc, char **argv)
 				  image->img);
 #endif /* FOURIER */
 
-		fprintf(stderr, "Writing %s....\n", argv[1]);
+		ui_print(stderr, "{grn}Writing{/} %s....\n", argv[1]);
 		dsth->write(fout, image);
 	} else {
 		/* Initialize random data stream */

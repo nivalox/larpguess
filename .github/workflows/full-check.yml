@@ -12,7 +12,7 @@ jobs:
     - name: first_build
       run: |
            ./autogen.sh
-           ./configure --with-generic-jconfig
+           ./configure
            make
            make clean
            make
@@ -22,14 +22,14 @@ jobs:
     - name: second_build
       run: |
            ./autogen.sh
-           ./configure --with-generic-jconfig
+           ./configure
            make
            sudo make install
     - name: run_program
       run: |
-           outguess 2>&1 | egrep -A 20 OutGuess
-           outguess -h 2>&1 | egrep -A 20 OutGuess
-    - name: test_outguess
+           larpguess --version | grep LarpGuess
+           larpguess -h | grep -A 20 LarpGuess
+    - name: test_larpguess
       run: |
            sudo make uninstall
            make check

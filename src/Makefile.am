@@ -5,16 +5,17 @@
 # Copyright 2019 Helmut Grohne <helmut@subdivi.de>
 # Copyright 2021 Joao Eriberto Mota Filho <eriberto@eriberto.pro.br>
 #
-# This file is under the same license of the outguess.
+# This file is under the same license of the larpguess.
 
 ./jpeg-6b-steg/libjpeg.a:
-	$(MAKE) -C ./jpeg-6b-steg -f makefile.ansi 'CC=$(CC)' CFLAGS+=-DHAVE_STDC_HEADERS libjpeg.a
+	$(MAKE) -C ./jpeg-6b-steg -f makefile.ansi 'CC=$(CC)' 'CFLAGS=-O2 -DHAVE_STDC_HEADERS' libjpeg.a
 
-bin_PROGRAMS = outguess histogram
+bin_PROGRAMS = larpguess larpguess-histogram
 
-outguess_DEPENDENCIES = ./jpeg-6b-steg/libjpeg.a
+larpguess_DEPENDENCIES = ./jpeg-6b-steg/libjpeg.a
 
-outguess_SOURCES = outguess.c \
+larpguess_SOURCES = larpguess.c \
+                   ui.c ui.h \
                    golay.c golay.h \
                    arc.c arc.h \
                    pnm.c pnm.h \
@@ -22,16 +23,16 @@ outguess_SOURCES = outguess.c \
                    iterator.c iterator.h
 
 if MD5MISS
-outguess_SOURCES += md5.c md5.h
+larpguess_SOURCES += md5.c md5.h
 endif
 
 if ERRMISS
-outguess_SOURCES += err.c err.h
+larpguess_SOURCES += err.c err.h
 endif
 
-outguess_LDADD = jpeg-6b-steg/libjpeg.a -lm
+larpguess_LDADD = jpeg-6b-steg/libjpeg.a -lm
 
-histogram_SOURCES = histogram.c
+larpguess_histogram_SOURCES = histogram.c
 
 # Install seek_script
 dist_bin_SCRIPTS = seek_script

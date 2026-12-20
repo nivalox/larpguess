@@ -45,7 +45,7 @@
 #include <string.h>
 
 #include "config.h"
-#include "outguess.h"
+#include "larpguess.h"
 #include "pnm.h"
 
 /* The functions that can be used to handle a PNM data object */

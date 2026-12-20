@@ -8,5 +8,5 @@ When updating, change the following files (if needed):
 - Check final manpage with man command.
 - Updated or check README
 - configure.ac (VERSION)
-- src/outguess.c: char version[] (VERSION and date)
+- src/larpguess.c: LARP_VERSION fallback; configure.ac: AC_INIT version
 - Test in Debian Sid

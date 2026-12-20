@@ -6,11 +6,11 @@
 
 # Write message
 echo -e "\nEmbedding a message..."
-../src/outguess -k "secret-key-001" -d message.txt test.ppm test-with-message.ppm
+../src/larpguess -k "secret-key-001" -d message.txt test.ppm test-with-message.ppm
 
 # Retrieve message
 echo -e "\nExtracting a message..."
-../src/outguess -k "secret-key-001" -r test-with-message.ppm text-ppm.txt
+../src/larpguess -k "secret-key-001" -r test-with-message.ppm text-ppm.txt
 cat text-ppm.txt | grep "inside of the image" || { echo ERROR; exit 1; }
 
 # Remove files

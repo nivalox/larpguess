@@ -43,7 +43,7 @@
 #include <string.h>
 
 #include "config.h"
-#include "outguess.h"
+#include "larpguess.h"
 #include "pnm.h"
 #include "jpeg-6b-steg/jpeglib.h"
 #include "jpg.h"

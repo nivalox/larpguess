@@ -1,16 +1,15 @@
 dnl Copyright ?         dugsong@monkey.org and provos@citi.umich.edu
 dnl Copyright 2016-2021 Joao Eriberto Mota Filho <eriberto@debian.org>
 dnl
-dnl This file is under the same license of the outguess.
+dnl This file is under the same license of the larpguess.
 
-AC_PREREQ([2.69])
-AC_INIT([outguess],[0.4],[https://github.com/resurrecting-open-source-projects/outguess/issues])
+AC_PREREQ([2.71])
+AC_INIT([larpguess],[0.5],[https://github.com/OWNER/larpguess/issues])
 AC_CONFIG_SRCDIR([src/golay.h])
 AC_CONFIG_HEADERS([config.h])
-AM_INIT_AUTOMAKE
+AM_INIT_AUTOMAKE([foreign no-dependencies])
 
 # Checks for programs.
-AC_PROG_CXX
 AC_PROG_CC
 AC_PROG_CPP
 AC_PROG_INSTALL
@@ -21,16 +20,15 @@ AC_PROG_RANLIB
 jpegdir="src/jpeg-6b-steg"
 
 AC_ARG_WITH([generic-jconfig],
-            [Use a default jconfig.h in src/{jpegdir}],
-            AC_CONFIG_COMMANDS([jconfig.h], [cd $jpegdir; cp jconfig.cfg jconfig.h], [jpegdir=$jpegdir]),
-            AC_CHECK_FILE([$jpegdir]/jconfig.h, [],
-                AC_MSG_ERROR(m4_normalize([Could not find jconfig.h in [$jpegdir]/.
-                             Please provide a jconfig.h file or pass --with-generic-jconfig
-                             to `configure' command to use a generic file.
-                             See [$jpegdir]/install.doc for details.]))))
+            [AS_HELP_STRING([--with-generic-jconfig],
+                            [accepted for compatibility; the generic jconfig.h is always used])])
+
+AC_CONFIG_COMMANDS([jconfig.h],
+                   [cp "$jpegdir/jconfig.cfg" "$jpegdir/jconfig.h"],
+                   [jpegdir=$jpegdir])
 
 # Checks for header files.
-AC_CHECK_HEADERS([fcntl.h malloc.h netinet/in.h stddef.h stdlib.h string.h strings.h unistd.h])
+AC_CHECK_HEADERS([fcntl.h malloc.h netinet/in.h stddef.h stdlib.h string.h strings.h unistd.h termios.h getopt.h])
 
 # Checks for typedefs, structures, and compiler characteristics.
 AC_TYPE_SIZE_T

@@ -1,8 +1,8 @@
 NAME
- seek_script - script using OutGuess to find an image that yields the best embedding
+ seek_script - script using LarpGuess to find an image that yields the best embedding
 
 SYNOPSIS
- seek_script [param for outguess]
+ seek_script [param for larpguess]
 
 DESCRIPTION
  The seek_script scans the current directory to find the best JPEG file in
@@ -13,17 +13,17 @@ LIMITATIONS
  seek_script works only for JPEG images.
 
 FILES
- /tmp/fortune  File containing the message to be used by OutGuess after the
+ /tmp/fortune  File containing the message to be used by LarpGuess after the
                test.
 
 SEE ALSO
- outguess(1)
+ larpguess(1)
 
 ACKNOWLEDGEMENTS
  This product includes software developed by Ian F. Darwin and others.
 
 AUTHOR
- The seek_script utility is part of OutGuess. OutGuess was originally developed
+ The seek_script utility is part of LarpGuess. LarpGuess was originally developed
  by Niels Provos <provos@citi.umich.edu> and is maintained by some people.
 
  This manual page was written by Samuele Giovanni Tonon <samu@debian.org> for

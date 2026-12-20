@@ -1,5 +1,5 @@
 #!/bin/sh
-# A very simple script using OutGuess to find an image that yields
+# A very simple script using LarpGuess to find an image that yields
 # the best embedding.
 # Copyright 1999 Niels Provos <provos@citi.umich.edu>
 FILES=*.jpg
@@ -7,7 +7,7 @@ MESSAGE=/tmp/fortune
 TMPNAME="out.$$.jpg"
 OUTPUT="out.jpg"
 ARGS="-d $MESSAGE"
-OUTGUESS="outguess"
+LARPGUESS="larpguess"
 BEST=0
 WORST=0
 NAME="no name"
@@ -20,7 +20,7 @@ fi
 for name in $FILES
 do
 	echo -n "$name "
-	RESULT=`$OUTGUESS $ARGS $name $TMPNAME 2>&1 | grep "^Total" | awk '{print $4}'`
+	RESULT=`$LARPGUESS $ARGS $name $TMPNAME 2>&1 | grep "^Total" | awk '{print $4}'`
 	if [ -z "$RESULT" ] ; then
 		rm $TMPNAME
 		echo "not possible to embed data"

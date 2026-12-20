@@ -78,8 +78,7 @@ arc4_getbyte(struct arc4_stream *as)
 }
 
 u_int32_t
-arc4_getword(as)
-	struct arc4_stream *as;
+arc4_getword(struct arc4_stream *as)
 {
 	u_int32_t val;
 	val = arc4_getbyte(as) << 24;
@@ -113,7 +112,7 @@ arc4_initkey(struct arc4_stream *as, char *type, u_char *key, int keylen)
 
   /* Bah, we want bcrypt */
   MD5Init(&ctx);
-  MD5Update(&ctx, type, strlen(type));
+  MD5Update(&ctx, (const unsigned char *)type, strlen(type));
   MD5Update(&ctx, key, keylen);
   MD5Final(digest, &ctx);
 

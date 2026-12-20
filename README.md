@@ -1,15 +1,38 @@
-# OutGuess
+# LarpGuess
 
-#### outguess - universal steganographic tool
+#### larpguess - universal steganographic tool
 
-## What is OutGuess?
+> LarpGuess is a fork of [OutGuess](https://github.com/resurrecting-open-source-projects/outguess)
+> 0.4 (Niels Provos and others). It keeps the same embedding format and
+> license, and adds C23 / modern toolchain fixes, colored output, long
+> options and an interactive menu.
 
-Outguess is a universal steganographic tool that allows the insertion of hidden
+## Quick start
+
+```sh
+./autogen.sh && ./configure && make
+# hide a file
+src/larpguess -k "passphrase" -d secret.txt cover.jpg out.jpg
+# read it back
+src/larpguess -k "passphrase" -r out.jpg secret.out
+# or just run it in a terminal for the interactive menu
+src/larpguess
+```
+
+`larpguess --help` lists every option (long forms included). Colors are used
+on terminals only; use `--color=never` or `NO_COLOR=1` to turn them off. The
+passphrase can also come from `$LARPGUESS_KEY` so it stays out of the process
+list. The old `outguess` options are unchanged. The helper programs are
+installed as `larpguess-histogram` and `seek_script`.
+
+## What is LarpGuess?
+
+Larpguess is a universal steganographic tool that allows the insertion of hidden
 information into the redundant bits of data sources. The nature of the data
-source is irrelevant to the core of outguess. The program relies on data
+source is irrelevant to the core of larpguess. The program relies on data
 specific handlers that will extract redundant bits and write them back after
 modification. Currently only the PPM (Portable Pixel Map), PNM (Portable  Any
-Map), and JPEG image formats are supported, although outguess could use any
+Map), and JPEG image formats are supported, although larpguess could use any
 kind of data, as long as a handler were provided.
 
 Steganography is the art and science of hiding that communication is happening.
@@ -22,19 +45,19 @@ communication is taking place. Although the secrecy of the information is not
 degraded, its hidden nature is revealed, defeating the main purpose of
 Steganography.
 
-For JPEG images, OutGuess preserves statistics based on frequency counts. As a
+For JPEG images, LarpGuess preserves statistics based on frequency counts. As a
 result, no known statistical test is able to detect the presence of
-steganographic content. Before embedding data into an image, the OutGuess
+steganographic content. Before embedding data into an image, the LarpGuess
 system can determine the maximum message size that can be hidden while still
 being able to maintain statistics based on frequency counts.
 
-OutGuess uses a generic iterator object to select which bits in the data should
+LarpGuess uses a generic iterator object to select which bits in the data should
 be modified. A seed can be used to modify the behavior of the iterator. It is
 embedded in the data along with the rest of the message. By altering the seed,
-OutGuess tries to find a sequence of bits that minimizes the number of changes
+LarpGuess tries to find a sequence of bits that minimizes the number of changes
 in the data that have to be made.
 
-A sample output from OutGuess is as follows:
+A sample output from LarpGuess is as follows:
 
 ```
 Reading dscf0001.jpg....
@@ -55,34 +78,34 @@ Storing bitmap into data...
 Writing foil/dscf0001.jpg....
 ```
 
-The simple example script `seek_script` uses OutGuess to select an image that
+The simple example script `seek_script` uses LarpGuess to select an image that
 fits the data we want to hide the best, yielding the lowest number of changed
 bits. Because we do not care about the actual content of the cover data we
 send, this is a very viable approach.
 
-Additionally, OutGuess allows to hide multiple messages in the data. Thus, it
+Additionally, LarpGuess allows to hide multiple messages in the data. Thus, it
 also provides plausible deniability. It keeps track of the bits that have been
 modified previously and locks them. A `(23,12,7)` Golay code is used for error
 correction to tolerate collisions on locked bits. Artificial errors are
 introduced to avoid modifying bits that have a high bias.
 
-Currently OutGuess can insert only two different messages. This is an
+Currently LarpGuess can insert only two different messages. This is an
 experimental feature.
 
 ## Help this project ##
 
-OutGuess needs your help. **If you are a programmer** and want to help a nice
+LarpGuess needs your help. **If you are a programmer** and want to help a nice
 project, this is your opportunity.
 
-The original OutGuess went unmaintained; the source of the last version, 0.2,
-was [imported from Debian](https://snapshot.debian.org/package/outguess/) or other
+The original LarpGuess went unmaintained; the source of the last version, 0.2,
+was [imported from Debian](https://snapshot.debian.org/package/larpguess/) or other
 repositories of the Internet. After, patches from Debian and elsewhere were
 applied to create the 0.2.1 release. The details of each release are registered
-in the [ChangeLog](ChangeLog) file. Now, OutGuess is maintained by volunteers
+in the [ChangeLog](ChangeLog) file. Now, LarpGuess is maintained by volunteers
 under [Resurrecting Open Source
 Projects](https://github.com/resurrecting-open-source-projects).
 
-If you are interested in helping OutGuess, read the [CONTRIBUTING.md](CONTRIBUTING.md) file.
+If you are interested in helping LarpGuess, read the [CONTRIBUTING.md](CONTRIBUTING.md) file.
 
 ## Building
 
@@ -106,13 +129,13 @@ ln -s jconfig.cfg jconfig.h
 cd ..
 ```
 
-However, in OutGuess 0.3 or newer, there is the option `--with-generic-jconfig`
-that will use `jconfig.cfg` automatically. See the *Build and install OutGuess*
+However, in LarpGuess 0.3 or newer, there is the option `--with-generic-jconfig`
+that will use `jconfig.cfg` automatically. See the *Build and install LarpGuess*
 section below.
 
-### Build and install OutGuess
+### Build and install LarpGuess
 
-OutGuess has only been tested on OpenBSD, Linux, Solaris and AIX.
+LarpGuess has only been tested on OpenBSD, Linux, Solaris and AIX.
 
 If you manually edited `jconfig.h`, you must use the following command
 sequence:
@@ -136,21 +159,21 @@ make install
 
 ## Embedded modified JPEG library
 
-OutGuess needs a modified version of the JPEG library. Currently, the original
+LarpGuess needs a modified version of the JPEG library. Currently, the original
 lib (without changes) is available at https://www.ijg.org/files/. The tarball
 name for version 6b is `jpegsrc.v6b.tar.gz` (or `jpegsr6b.zip`).
 
 There is a complete document about the JPEG in
-`src/jpeg-<version>-steg/install.doc` in OutGuess source code (this is plain
+`src/jpeg-<version>-steg/install.doc` in LarpGuess source code (this is plain
 text, not a traditional
 *.doc*).
 
 The .diff file used to modify the original JPEG library is available at `/doc`
-in OutGuess source code.
+in LarpGuess source code.
 
 ## Acknowledgments
 
-OutGuess uses code from the following projects.
+LarpGuess uses code from the following projects.
 Attributions can also be found in the sources.
 
 * Markus Kuhn's Stirmark software,
@@ -173,7 +196,7 @@ Special thanks to:
 
 ## Author ##
 
-OutGuess was originally developed by Niels Provos <provos@citi.umich.edu>,
+LarpGuess was originally developed by Niels Provos <provos@citi.umich.edu>,
 under the BSD software license. It is completely free for any use including
 commercial.
 

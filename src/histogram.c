@@ -6,7 +6,7 @@
 #include <err.h>
 
 #include "config.h"
-#include "outguess.h"
+#include "larpguess.h"
 
 char *progname;
 

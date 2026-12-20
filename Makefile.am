@@ -2,13 +2,13 @@
 #
 # Copyright 2021 Joao Eriberto Mota Filho <eriberto@eriberto.pro.br>
 #
-# This file is under the same license of the outguess.
+# This file is under the same license of the larpguess.
 
 AUTOMAKE_OPTIONS = foreign no-dependencies
 
 SUBDIRS = src tests
 
-man_MANS = man/outguess.1 man/seek_script.1
+man_MANS = man/larpguess.1 man/seek_script.1
 
 distclean-local:
 	rm -rf autom4te.cache \

@@ -1,8 +1,8 @@
-## HOW TO CONTRIBUTE TO OUTGUESS DEVELOPMENT
+## HOW TO CONTRIBUTE TO LARPGUESS DEVELOPMENT
 
-OutGuess is available at https://github.com/resurrecting-open-source-projects/outguess
+LarpGuess is available at https://github.com/resurrecting-open-source-projects/outguess
 
-If you are interested in contribute to OutGuess development, please, follow the
+If you are interested in contribute to LarpGuess development, please, follow the
 following steps:
 
 1. Send a patch that fix an issue or that implement a new feature.
@@ -10,7 +10,7 @@ following steps:
 
    [1] https://help.github.com/articles/about-pull-requests
 
-2. Ask for join to the OutGuess project in GitHub, if you want to work
+2. Ask for join to the LarpGuess project in GitHub, if you want to work
    officially. Note that this second step is not compulsory. However,
    to accept you in project, is needed a minimum previous collaboration.
 

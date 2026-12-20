@@ -28,8 +28,8 @@
  * THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-#ifndef _OUTGUESS_H
-#define _OUTGUESS_H
+#ifndef _LARPGUESS_H
+#define _LARPGUESS_H
 
 #include "arc.h"
 
@@ -109,4 +109,4 @@ char *steg_retrieve(int *len, bitmap *bitmap, struct _iterator *iter,
 void mmap_file(char *name, u_char **data, int *size);
 void munmap_file(u_char *data, int len);
 
-#endif /* _OUTGUESS_H */
+#endif /* _LARPGUESS_H */
