@@ -44,21 +44,21 @@ still works.
 | Path | Purpose |
 | --- | --- |
 | `src/larpguess.c/.h` | `main`, option parsing, embed/retrieve logic (`do_embed`, `steg_embed`, `steg_retrieve`, ECC encode/decode) |
-| `src/ui.c/.h` | Colors, status lines, interactive menu (fork addition) |
-| `src/jpg.c/.h` | JPEG carrier handler (DCT coefficients, statistics preservation) |
-| `src/pnm.c/.h` | PNM/PPM carrier handler |
-| `src/png.c/.h` | PNG carrier handler; self-contained inflate/deflate, reuses the PNM bit functions |
-| `src/sig.c/.h`, `src/ed25519.c/.h` | hidden stamp + Ed25519 signature trailer appended to the message before embedding (`LGS1` magic at the end; absent unless --signature/--sign is used); self-contained SHA-512/Ed25519, verified against RFC 8032 by `larpguess selftest` and against Python `cryptography`. Also the `--public` frame (`LGP1` + payload + CRC-32): `lgs_pub_wrap/unwrap` |
-| `src/compat.c/.h` | all POSIX/Windows differences (`lg_*`); `windows.h` is only included here because it clashes with libjpeg's `boolean`/`INT32` |
+| `src/util/ui.c/.h` | Colors, status lines, interactive menu (fork addition) |
+| `src/carriers/jpg.c/.h` | JPEG carrier handler (DCT coefficients, statistics preservation) |
+| `src/carriers/pnm.c/.h` | PNM/PPM carrier handler |
+| `src/carriers/png.c/.h` | PNG carrier handler; self-contained inflate/deflate, reuses the PNM bit functions |
+| `src/crypto/sig.c/.h`, `src/crypto/ed25519.c/.h` | hidden stamp + Ed25519 signature trailer appended to the message before embedding (`LGS1` magic at the end; absent unless --signature/--sign is used); self-contained SHA-512/Ed25519, verified against RFC 8032 by `larpguess selftest` and against Python `cryptography`. Also the `--public` frame (`LGP1` + payload + CRC-32): `lgs_pub_wrap/unwrap` |
+| `src/util/compat.c/.h` | all POSIX/Windows differences (`lg_*`); `windows.h` is only included here because it clashes with libjpeg's `boolean`/`INT32` |
 | `build-windows.cmd`, `windows/` | native Windows build and tests (no autotools); needs `LARP_NEED_GETOPT` only for MSVC |
-| `src/iterator.c/.h` | Seeded bit iterator that picks which bits to modify |
-| `src/arc.c/.h` | ARC4 keystream, key derivation via MD5 |
-| `src/golay.c/.h` | Golay error-correcting code |
-| `src/md5.c/.h`, `src/err.c/.h` | Compiled only if the system lacks `MD5Update` / `warnx` |
-| `src/histogram.c` | `larpguess-histogram` helper |
-| `src/seek_script` | Shell helper installed as `seek_script` |
+| `src/stego/iterator.c/.h` | Seeded bit iterator that picks which bits to modify |
+| `src/crypto/arc.c/.h` | ARC4 keystream, key derivation via MD5 |
+| `src/stego/golay.c/.h` | Golay error-correcting code |
+| `src/crypto/md5.c/.h`, `src/util/err.c/.h` | Compiled only if the system lacks `MD5Update` / `warnx` |
+| `src/tools/histogram.c` | `larpguess-histogram` helper |
+| `src/tools/seek_script` | Shell helper installed as `seek_script` |
 | `setup.sh` | Build/test/install helper (see above) |
-| `src/jpeg-6b-steg/` | Vendored, patched IJG libjpeg 6b (see `doc/jpeg-6b-steg*.diff`) |
+| `src/jpeg-6b-steg/` | Vendored, patched IJG libjpeg 6b |
 | `man/` | Man pages (`create-man.sh` regenerates them from the `.txt` sources) |
 
 ## Conventions and gotchas
@@ -67,6 +67,10 @@ still works.
   upstream OutGuess 0.4) must still extract. After touching `larpguess.c`, `jpg.c`,
   `pnm.c`, `iterator.c`, `arc.c` or `golay.c`, embed the same input with the old and new
   binary and `cmp` the outputs; they should be byte-identical.
+- The bit walk can leave the image. Embedding must treat that as a failed seed, and reading
+  must use `checked_retrbyte`. Test round trips with `cmp`, not `grep`: the loss is at the end.
+- Known and left alone, because fixing it changes `-e` output: `steg_adjust_errors` clears
+  `locked` at index `i` where `priority[i]` looks intended (inherited from OutGuess).
 - **Public payloads (`--public`)** are plain text: `STEG_PUBLIC` skips the ARC4 XOR in
   `encode_data`/`decode_data` and the bits are placed with the fixed key `LGS_PUBLIC_KEY`.
   Reading with no -k/$LARPGUESS_KEY probes for one first (`public_retrieve`, `STEG_PROBE`),
@@ -83,9 +87,9 @@ still works.
   `-Wabsolute-value`, `-Wunused-result`). Prefer fixing types over adding casts; use a cast
   only at a genuine bytes-vs-string boundary.
 - Vendored libjpeg: keep edits minimal and behavior-preserving, and mention them in
-  `doc/` if they are non-trivial.
+  `docs/` if they are non-trivial.
 - `ui_print` style tags (`{grn}`, `{/}`, ...) are dropped when output is not a color
   terminal, so plain output stays byte-identical for scripts. Don't break that.
 - Style: tabs, K&R-ish BSD layout (return type on its own line), matching existing files.
 - Licensing: BSD-style with the original Niels Provos advertising clause; Golay code has
-  its own terms in `doc/LICENSE.golay`. Keep copyright headers intact.
+  its own terms in `docs/LICENSE.golay`. Keep copyright headers intact.

@@ -63,6 +63,7 @@
 
 #include "compat.h"
 #ifdef LARP_NEED_GETOPT
+#include <sys/stat.h>
 #include "getopt_compat.h"	/* after the system headers: renames optarg etc. */
 #else
 #include <getopt.h>
@@ -161,7 +162,7 @@ checkedmalloc(size_t n)
 {
 	void *p;
 
-	if (!(p = malloc(n))) {
+	if (!(p = malloc(n ? n : 1))) {
 		fprintf(stderr, "checkedmalloc: not enough memory\n");
 		exit(1);
 	}
@@ -283,7 +284,8 @@ steg_embedchunk(bitmap *bitmap, iterator *iter,
 		i = iterator_next(iter, bitmap);
 	}
 
-	return 1;
+	/* ran off the end of the image with bits still to place */
+	return bits == 0;
 }
 
 stegres
@@ -297,6 +299,14 @@ steg_embed(bitmap *bitmap, iterator *iter, struct arc4_stream *as,
 	steg_count = steg_mis = steg_mod = 0;
 
 	memset(&result, 0, sizeof(result));
+
+	if (datalen == 0 || datalen > 0xffff) {
+		/* the hidden length field is 16 bit */
+		fprintf(stderr, "steg_embed: %s\n", datalen == 0 ?
+		    "the message is empty" :
+		    "the message is larger than 65535 bytes");
+		exit(1);
+	}
 
 	if (bitmap->bits / (datalen * 8) < 2) {
 		fprintf(stderr, "steg_embed: not enough bits in bitmap "
@@ -356,6 +366,13 @@ steg_embed(bitmap *bitmap, iterator *iter, struct arc4_stream *as,
 		}
 	}
 
+	/* The loop also ends when the walk leaves the image: the rest of the
+	 * message would be lost, so this seed does not work. */
+	if (datalen > 0) {
+		result.error = STEG_ERR_BODY;
+		return result;
+	}
+
 	/* Final error adjustion after end */
 	if ((embed & STEG_ERROR) && steg_err_cnt > 0)
 	  steg_adjust_errors(bitmap, embed);
@@ -395,28 +412,27 @@ steg_retrbyte(bitmap *bitmap, int bits, iterator *iter)
 }
 
 /*
- * Bounds-checked steg_retrbyte() for STEG_PROBE. Reading with the wrong
- * parameters (an image that holds no public payload) follows a random walk
- * that can run past the end of the bitmap or make the iterator's skipmod
- * zero; the normal reader does not guard against that. Returns 0 and the
- * byte in *out, or -1 when the walk leaves the bitmap.
+ * Bounds-checked steg_retrbyte(). The walk can leave the bitmap when the
+ * parameters are wrong (bad passphrase, an image without a message) or when
+ * an older build embedded a truncated message. Bits outside read as zero.
+ * Returns 0, or -1 if any bit was outside.
  */
 static int
-probe_retrbyte(bitmap *bitmap, iterator *iter, u_int32_t *out)
+checked_retrbyte(bitmap *bitmap, iterator *iter, u_int32_t *out)
 {
 	u_int32_t tmp = 0;
-	int where, i = ITERATOR_CURRENT(iter);
+	int where, rc = 0, i = ITERATOR_CURRENT(iter);
 
 	for (where = 0; where < 8; where++) {
-		if (i < 0 || i >= bitmap->bits)
-			return -1;
+		if (i < 0 || i >= bitmap->bits) {
+			rc = -1;
+			break;	/* stop advancing: off must not overflow */
+		}
 		tmp |= (TEST_BIT(bitmap->bitmap, i) ? 1 : 0) << where;
-		if (iter->skipmod == 0 || iter->skipmod > (u_int32_t)bitmap->bits)
-			return -1;
 		i = iterator_next(iter, bitmap);
 	}
 	*out = tmp;
-	return 0;
+	return rc;
 }
 
 u_char *
@@ -430,23 +446,25 @@ steg_retrieve(int *len, bitmap *bitmap, iterator *iter, struct arc4_stream *as,
 	int datalen;
 	u_char *buf;
 	u_int8_t *tmpbuf;
-
+	int outside;
 
 	datalen = 4;
 	encode_data(NULL, &datalen, NULL, flags);
 	tmpbuf = checkedmalloc(datalen);
 
 	for (i = 0; i < datalen; i++) {
-		if (flags & STEG_PROBE) {
-			u_int32_t b;
+		u_int32_t b;
 
-			if (probe_retrbyte(bitmap, iter, &b) != 0) {
+		if (checked_retrbyte(bitmap, iter, &b) != 0) {
+			if (flags & STEG_PROBE) {
 				free(tmpbuf);
 				return NULL;
 			}
-			tmpbuf[i] = b;
-		} else
-			tmpbuf[i] = steg_retrbyte(bitmap, 8, iter);
+			fprintf(stderr, "Steg retrieve: the image is too small "
+			    "to hold a message\n");
+			exit(1);
+		}
+		tmpbuf[i] = b;
 	}
 
 	buf = decode_data (tmpbuf, &datalen, as, flags);
@@ -491,20 +509,25 @@ steg_retrieve(int *len, bitmap *bitmap, iterator *iter, struct arc4_stream *as,
 	iterator_seed(iter, bitmap, seed);
 
 	n = 0;
+	outside = 0;
 	while (datalen > 0) {
-		iterator_adapt(iter, bitmap, datalen);
-		if (flags & STEG_PROBE) {
-			u_int32_t b;
+		u_int32_t b;
 
-			if (probe_retrbyte(bitmap, iter, &b) != 0) {
+		iterator_adapt(iter, bitmap, datalen);
+		if (checked_retrbyte(bitmap, iter, &b) != 0) {
+			if (flags & STEG_PROBE) {
 				free(buf);
 				return NULL;
 			}
-			buf[n++] = b;
-		} else
-			buf[n++] = steg_retrbyte(bitmap, 8, iter);
+			outside++;
+		}
+		buf[n++] = b;
 		datalen --;
 	}
+	if (outside)
+		fprintf(stderr, "warning: %d byte(s) lie outside the image; the "
+		    "output is incomplete or garbage (wrong passphrase, or hidden "
+		    "by an older version that could truncate)\n", outside);
 
 	*len = origlen;
 	return buf;
@@ -728,12 +751,17 @@ decode_data(u_char *encdata, int *len, struct arc4_stream *as, int flags)
 		u_int32_t inbits = 0, outbits = 0, etmp, dtmp;
 
 		declen = enclen * DATABITS / CODEBITS;
+		if (declen < 1) {
+			*len = -1;
+			return checkedmalloc(1);
+		}
 		data = checkedmalloc(declen * sizeof(u_char));
 
 		etmp = dtmp = 0;
 		for (i = 0, j = 0; i < enclen && j < declen; ) {
 			while (outbits < CODEBITS) {
-				etmp |= TDECODE(encdata + i, enclen)<< outbits;
+				if (i < enclen)
+					etmp |= TDECODE(encdata + i, enclen)<< outbits;
 				i++;
 				outbits += 8;
 			}
@@ -754,17 +782,17 @@ decode_data(u_char *encdata, int *len, struct arc4_stream *as, int flags)
 			if (!(flags & STEG_PROBE))
 				fprintf (stderr, "decode_data: padding is incorrect: %d\n",
 					 i);
-			*len = 0;
+			*len = -1;
 			return data;
 		}
-		for (j = i; j >= 0; j--)
+		for (j = i < declen ? i : -2; j >= 0; j--)
 			if (data[declen - 1 - i + j] != j)
 				break;
-		if (j >= 0) {
+		if (j >= 0 || j == -2) {
 			if (!(flags & STEG_PROBE))
 				fprintf (stderr, "decode_data: padding is incorrect: %d\n",
 					 i);
-			*len = 0;
+			*len = -1;
 			return data;
 		}
 
@@ -802,6 +830,11 @@ do_embed(bitmap *bitmap, u_char *filename, char *key, u_int klen,
 
 	/* Encode the data for us */
 	mmap_file((char *)filename, &data, &datalen);
+	if (datalen == 0 || datalen > 0xffff) {
+		ui_err(datalen == 0 ? "the message '%s' is empty\n" :
+		    "the message '%s' is larger than 65535 bytes\n", filename);
+		exit(1);
+	}
 	steg_data = datalen * 8;
 	enclen = datalen;
 	encdata = encode_data(data, &enclen, &tas, cfg->flags);
@@ -832,6 +865,10 @@ do_embed(bitmap *bitmap, u_char *filename, char *key, u_int klen,
 
 	*result = steg_embed(bitmap, &iter, &as, encdata, enclen, j,
 			    cfg->flags | STEG_EMBED);
+	if (result->error) {
+		ui_err("The message does not fit with this seed.\n");
+		j = -1;
+	}
 
  out:
 	free(encdata);
@@ -857,7 +894,15 @@ mmap_file(char *name, u_char **data, int *size)
 		exit(1);
 	}
 
-	if ((p = mmap(NULL, fs.st_size, PROT_READ, MAP_SHARED, fd, 0)) == MAP_FAILED) {
+	if (fs.st_size > 0x7fffffff) {
+		fprintf(stderr, "%s is too large\n", name);
+		exit(1);
+	}
+
+	/* mmap() rejects a length of 0 */
+	p = NULL;
+	if (fs.st_size > 0 && (p = mmap(NULL, fs.st_size, PROT_READ, MAP_SHARED,
+	    fd, 0)) == MAP_FAILED) {
 		perror("mmap");
 		exit(1);
 	}
@@ -895,7 +940,7 @@ void
 munmap_file(u_char *data, int len)
 {
 #ifdef HAVE_MMAP
-	if (munmap(data, len) == -1) {
+	if (len > 0 && munmap(data, len) == -1) {
 		perror("munmap");
 		exit(1);
 	}
@@ -1001,6 +1046,76 @@ static char tmp_pub_path[512];
 /* output file to remove again if the run fails half way */
 static char *cleanup_path;
 
+/* only ever delete ordinary files: never a device, pipe or directory */
+static void
+remove_regular(const char *path)
+{
+	struct stat st;
+
+	if (stat(path, &st) == 0 && (st.st_mode & S_IFMT) == S_IFREG)
+		remove(path);
+}
+
+/* The output is opened only once there is something to write, so a failed
+ * run leaves an existing file alone and the input can be the output. */
+static FILE *
+open_output(char *path)
+{
+	FILE *f = fopen(path, "wb");
+
+	if (f == NULL) {
+		ui_err("Can't open output file '%s': %s\n", path, strerror(errno));
+		exit(1);
+	}
+	cleanup_path = path;	/* removed again if we fail */
+	return f;
+}
+
+/* a full disk or closed pipe must not look like success */
+static void
+finish_output(FILE *f)
+{
+	int bad = fflush(f) != 0 || ferror(f);
+
+	if (f != stdout && fclose(f) != 0)
+		bad = 1;
+	if (bad) {
+		ui_err("error while writing the output: %s\n", strerror(errno));
+		exit(1);
+	}
+}
+
+static int
+same_file(const char *a, const char *b)
+{
+	struct stat sa, sb;
+
+	if (!strcmp(a, b))
+		return 1;
+	return stat(a, &sa) == 0 && stat(b, &sb) == 0 && sa.st_ino != 0 &&
+	    sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino;
+}
+
+/* the stamp comes from the image: keep terminal control sequences out */
+static const char *
+printable_stamp(const char *s)
+{
+	static char out[LGS_MAXSTAMP + 1];
+	size_t i;
+
+	for (i = 0; s[i] != '\0' && i < LGS_MAXSTAMP; i++) {
+		unsigned char c = s[i];
+
+		if (c < 32 || c == 127 ||
+		    (c == 0xc2 && (unsigned char)s[i + 1] >= 0x80 &&
+		    (unsigned char)s[i + 1] < 0xa0))
+			c = '?';
+		out[i] = c;
+	}
+	out[i] = '\0';
+	return out;
+}
+
 static void
 at_exit_cleanup(void)
 {
@@ -1011,7 +1126,7 @@ at_exit_cleanup(void)
 	if (tmp_pub_path[0] != '\0')
 		remove(tmp_pub_path);
 	if (cleanup_path != NULL)
-		remove(cleanup_path);
+		remove_regular(cleanup_path);
 }
 
 /* `larpguess hide "some text" cover.jpg` -> use the text itself as message */
@@ -1214,6 +1329,7 @@ main(int argc, char **argv)
 	int verb = VERB_NONE, doscan = 0, scan_child = 0, single_ok = 0;
 	int nfound = 0, scan_variant = 0, scan_variants = 1;
 	char defout[1024];
+	char *outpath = NULL, *hidden_args[3];
 	char *sig_text = NULL, *sign_path = NULL, *verify_path = NULL;
 	char *keygen_name = NULL;
 	int dosig = 0, dopublic = 0, key_given = 0, public_ok = 0;
@@ -1452,8 +1568,10 @@ main(int argc, char **argv)
 			}
 			snprintf(defout, sizeof(defout), "%.*s-hidden%s",
 			    (int)(dot - argv[0]), argv[0], dot);
-			argv[1] = defout;
-			argv[2] = NULL;
+			hidden_args[0] = argv[0];
+			hidden_args[1] = defout;
+			hidden_args[2] = NULL;
+			argv = hidden_args;
 			argc = 2;
 		}
 		if (data == NULL || argc != 2) {
@@ -1469,6 +1587,13 @@ main(int argc, char **argv)
 		    key_given ? "-k" : (key2 != NULL ? "-K" : "-D"));
 		exit(1);
 	}
+
+	if (!doretrieve && data2 != NULL && key2 == NULL) {
+		ui_err("-D needs a passphrase for the second message (-K)\n");
+		exit(1);
+	}
+	if (!doretrieve && data2 == NULL && key2 != NULL)
+		ui_warn("-K is ignored without -D\n");
 
 	if (!doretrieve && (dosig || sign_path != NULL)) {
 		unsigned char seed[ED_SEEDLEN], *msg = NULL, *payload;
@@ -1654,13 +1779,12 @@ main(int argc, char **argv)
 			exit(1);
 		}
 		if (argc == 2) {
-			fout = fopen(argv[1], "wb");
-			if (fout == NULL) {
-				ui_err("Can't open output file '%s': ", argv[1]);
-				perror("fopen");
+			if (doretrieve && same_file(argv[0], argv[1])) {
+				ui_err("refusing to overwrite the image with the "
+				    "extracted message\n");
 				exit(1);
 			}
-			cleanup_path = argv[1];	/* removed again if we fail */
+			outpath = argv[1];
 		} else if (scan_child) {
 			fout = lg_tmpfile();
 			if (fout == NULL)
@@ -1698,11 +1822,17 @@ main(int argc, char **argv)
 		srch->get_bitmap(&bitmap, image, STEG_RETRIEVE);
 
 		fprintf(stderr, "Writing %d bits\n", bitmap.bits);
+		if (outpath != NULL)
+			fout = open_output(outpath);
 		bits = (int)lg_htonl((u_int32_t)bitmap.bits);
 		fwrite(&bits, 1, sizeof(int), fout);
 		fwrite(bitmap.bitmap, bitmap.bytes, sizeof(char), fout);
+		if (fflush(fout) != 0 || ferror(fout)) {
+			ui_err("error while writing the output\n");
+			exit(1);
+		}
 		cleanup_path = NULL;
-		exit (1);
+		exit (0);
 	} else if (doretrieve)
 		/* Wen extracting get the bitmap from the source handler */
 		srch->get_bitmap(&bitmap, image, STEG_RETRIEVE);
@@ -1729,10 +1859,15 @@ main(int argc, char **argv)
 					(float)100*bitmap.maxcorrect/bitmap.bits);
 		}
 
-		do_embed(&bitmap, data, key, strlen(key), &cfg1, &cumres);
+		if (do_embed(&bitmap, data, key, strlen(key), &cfg1, &cumres) < 0) {
+			ui_err("nothing was written: use a larger image, a smaller "
+			    "message or another passphrase\n");
+			exit(1);
+		}
 
 		if (key2 && data2) {
-			char derivekey[128];
+			char *derivekey;
+			size_t dlen = strlen(key2) + 16;
 			int i;
 
 			/* Flags from first configuration are being copied */
@@ -1742,19 +1877,19 @@ main(int argc, char **argv)
 			else
 				cfg2.flags &= ~STEG_ERROR;
 
+			derivekey = checkedmalloc(dlen);
 			for (j = -1, i = 0; i <= derive && j < 0; i++) {
-#ifdef HAVE_SNPRINTF
-				snprintf(derivekey, 128, "%s%d", key2, i);
-#else /* YOU SUCK */
-				sprintf(derivekey, "%s%d", key2, i);
-#endif /* HAVE_SNPRINTF */
+				/* the first try is the key itself, in full */
 				if (i == 0)
-					derivekey[strlen(key2)] = '\0';
+					snprintf(derivekey, dlen, "%s", key2);
+				else
+					snprintf(derivekey, dlen, "%s%d", key2, i);
 
 				j = do_embed(&bitmap, data2,
 					     derivekey, strlen(derivekey),
 					     &cfg2, &tmpres);
 			}
+			free(derivekey);
 
 			if (j < 0) {
 				ui_err("Failed to find embedding.\n");
@@ -1807,7 +1942,8 @@ main(int argc, char **argv)
 				count += steg_offset[i];
 				mean += steg_offset[i] * (i + 1);
 			}
-			mean /= count;
+			if (count > 0)
+				mean /= count;
 
 			dev = 0;
 			for (i = 0; i < MAX_SEEK; i++) {
@@ -1819,7 +1955,7 @@ main(int argc, char **argv)
 				"corrections: %d, failed: %d, "
 				"offset: %f +- %f\n",
 				steg_foil, steg_foilfail,
-				mean, sqrt(dev / (count - 1)));
+				mean, count > 1 ? sqrt(dev / (count - 1)) : 0.0);
 		}
 
 		ui_print(stderr, "{grn}{b}Total bits changed:{/} %d (change %d + bias %d)\n",
@@ -1835,7 +1971,10 @@ main(int argc, char **argv)
 #endif /* FOURIER */
 
 		ui_print(stderr, "{grn}Writing{/} %s....\n", argc > 1 ? argv[1] : "(stdout)");
+		if (outpath != NULL)
+			fout = open_output(outpath);
 		dsth->write(fout, image);
+		finish_output(fout);
 	} else {
 		/*
 		 * Public payloads need no passphrase. With --public only they
@@ -1876,6 +2015,11 @@ main(int argc, char **argv)
 
 			data = decode_data(encdata, &datalen, &tas, cfg1.flags);
 			free(encdata);
+			if (datalen < 0) {
+				ui_err("error-correcting decode failed (wrong passphrase, "
+				    "or not hidden with -e)\n");
+				exit(1);
+			}
 		}
 
 		{
@@ -1899,7 +2043,7 @@ main(int argc, char **argv)
 				    "no passphrase%s\n", signed_ && si.has_sig ? "" :
 				    " {dim}(unsigned: nobody vouches for the content){/}");
 			if (signed_ && si.has_stamp)
-				ui_print(stderr, "{cyn}Stamp:{/} %s\n", si.stamp);
+				ui_print(stderr, "{cyn}Stamp:{/} %s\n", printable_stamp(si.stamp));
 			if (signed_ && si.has_sig) {
 				lgs_fingerprint(si.pub, fp, sizeof(fp));
 				if (!si.valid) {
@@ -1930,7 +2074,11 @@ main(int argc, char **argv)
 			if (signed_)
 				datalen = (int)si.msglen;
 		}
+		if (outpath != NULL)
+			fout = open_output(outpath);
 		fwrite(data, datalen, sizeof(u_char), fout);
+		if (!scan_child)
+			finish_output(fout);
 		free(data);
 
 		if (scan_child) {

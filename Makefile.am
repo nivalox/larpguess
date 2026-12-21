@@ -6,11 +6,18 @@
 
 AUTOMAKE_OPTIONS = foreign no-dependencies
 
+# re-run configure when the version changes
+CONFIGURE_DEPENDENCIES = $(top_srcdir)/version.txt
+
 SUBDIRS = src tests
 
 man_MANS = man/larpguess.1 man/seek_script.1
 
-EXTRA_DIST = version.txt build-windows.cmd windows/config.h windows/run-tests.cmd
+EXTRA_DIST = version.txt CHANGELOG.md build-windows.cmd \
+             windows/config.h windows/run-tests.cmd \
+             docs/RELEASING.md docs/LICENSE.golay docs/README.jpeg-diff \
+             docs/STIRMARK-README man/larpguess.txt man/seek_script.txt \
+             man/create-man.sh
 
 distclean-local:
 	rm -f setup.log .larpguess-prefix

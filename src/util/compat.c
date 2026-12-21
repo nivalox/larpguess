@@ -13,6 +13,7 @@
 # include <sys/stat.h>
 # include <process.h>
 #else
+# include <signal.h>
 # include <sys/wait.h>
 # include <fcntl.h>
 # include <sys/stat.h>
@@ -328,6 +329,14 @@ lg_set_binary(FILE *f)
 static struct termios saved_term;
 static int echo_is_off;
 
+static void
+echo_signal(int sig)
+{
+	tcsetattr(STDIN_FILENO, TCSAFLUSH, &saved_term);
+	signal(sig, SIG_DFL);
+	raise(sig);
+}
+
 int
 lg_echo_off(void)
 {
@@ -340,6 +349,8 @@ lg_echo_off(void)
 	if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &noecho) != 0)
 		return 0;
 	echo_is_off = 1;
+	signal(SIGINT, echo_signal);
+	signal(SIGTERM, echo_signal);
 	return 1;
 }
 
@@ -347,6 +358,8 @@ void
 lg_echo_restore(void)
 {
 	if (echo_is_off) {
+		signal(SIGINT, SIG_DFL);
+		signal(SIGTERM, SIG_DFL);
 		tcsetattr(STDIN_FILENO, TCSAFLUSH, &saved_term);
 		echo_is_off = 0;
 	}

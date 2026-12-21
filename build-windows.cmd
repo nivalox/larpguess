@@ -57,13 +57,13 @@ if not defined VER (
 )
 > build\version.h echo #define VERSION "%VER%"
 
-set "SRC=src\larpguess.c src\arc.c src\golay.c src\iterator.c src\md5.c src\pnm.c src\png.c src\jpg.c src\ui.c src\compat.c src\ed25519.c src\sig.c"
+set "SRC=src\larpguess.c src\crypto\arc.c src\stego\golay.c src\stego\iterator.c src\crypto\md5.c src\carriers\pnm.c src\carriers\png.c src\carriers\jpg.c src\util\ui.c src\util\compat.c src\crypto\ed25519.c src\crypto\sig.c"
 set "JPEG=%JD%\jcapimin.c %JD%\jcapistd.c %JD%\jccoefct.c %JD%\jccolor.c %JD%\jcdctmgr.c %JD%\jchuff.c %JD%\jcinit.c %JD%\jcmainct.c %JD%\jcmarker.c %JD%\jcmaster.c %JD%\jcomapi.c %JD%\jcparam.c %JD%\jcphuff.c %JD%\jcprepct.c %JD%\jcsample.c %JD%\jctrans.c"
 set "JPEG=%JPEG% %JD%\jdapimin.c %JD%\jdapistd.c %JD%\jdatadst.c %JD%\jdatasrc.c %JD%\jdcoefct.c %JD%\jdcolor.c %JD%\jddctmgr.c %JD%\jdhuff.c %JD%\jdinput.c %JD%\jdmainct.c %JD%\jdmarker.c %JD%\jdmaster.c %JD%\jdmerge.c %JD%\jdphuff.c %JD%\jdpostct.c %JD%\jdsample.c %JD%\jdtrans.c"
 set "JPEG=%JPEG% %JD%\jerror.c %JD%\jfdctflt.c %JD%\jfdctfst.c %JD%\jfdctint.c %JD%\jidctflt.c %JD%\jidctfst.c %JD%\jidctint.c %JD%\jidctred.c %JD%\jmemmgr.c %JD%\jmemnobs.c %JD%\jquant1.c %JD%\jquant2.c %JD%\jutils.c"
 
 set "DEFS=-DHAVE_CONFIG_H -DHAVE_STDC_HEADERS -D_CRT_SECURE_NO_WARNINGS -D_CRT_NONSTDC_NO_WARNINGS"
-set "INCS=-Ibuild -Iwindows -Isrc -I%JD%"
+set "INCS=-Ibuild -Iwindows -Isrc -Isrc\carriers -Isrc\crypto -Isrc\stego -Isrc\util -I%JD%"
 
 echo Building LarpGuess %VER% (build\larpguess.exe) with %CC% ...
 
@@ -83,7 +83,7 @@ rem /MT: static runtime, so the exe runs without the VC++ redistributable.
 rem setargv.obj: expand wildcards such as *.jpg like Unix shells do.
 set "OPT=/O2"
 if defined DEBUG set "OPT=/Od /Zi"
-cl /nologo /std:c11 %OPT% /MT /W1 %DEFS:-D=/D% %INCS:-I=/I% /DLARP_NEED_GETOPT /Fobuild\ /Febuild\larpguess.exe %SRC% src\getopt_compat.c %JPEG% /link setargv.obj
+cl /nologo /std:c11 %OPT% /MT /W1 %DEFS:-D=/D% %INCS:-I=/I% /DLARP_NEED_GETOPT /Fobuild\ /Febuild\larpguess.exe %SRC% src\util\getopt_compat.c %JPEG% /link setargv.obj
 if errorlevel 1 goto :failed
 goto :done
 

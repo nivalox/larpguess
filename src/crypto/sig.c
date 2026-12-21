@@ -308,6 +308,8 @@ lgs_parse(const unsigned char *d, size_t len, lgs_info *in)
 	b = d + mlen;
 	flags = b[0];
 	slen = b[1];
+	if (slen > LGS_MAXSTAMP)	/* would overflow in->stamp */
+		return 0;
 	if ((flags & ~(FL_STAMP | FL_SIG)) != 0 || flags == 0)
 		return 0;
 	if (!(flags & FL_STAMP) && slen != 0)

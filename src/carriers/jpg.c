@@ -190,14 +190,19 @@ preserve_jpg(bitmap *bitmap, int off)
 			dctfreq[dct_index(data[i])]++;
 		}
 
+		if (bitmap->bits == 0) {
+			bitmap->maxcorrect = 0;
+			return (0);
+		}
+
 		int a = dctfreq[dct_index(-1)];
 		int b = dctfreq[dct_index(-2)];
 
-		if (a < b) {
+		if (a < b || a + b == 0) {
 			fprintf(stderr, "Can not calculate estimate\n");
 			res = -1;
 		} else
-			res = 2*bitmap->bits*b/(a + b);
+			res = (int)(2LL * bitmap->bits * b / (a + b));
 
 		/* Pending threshold based on frequencies */
 		for (int i = 0; i < DCTENTRIES; i++) {
@@ -373,6 +378,19 @@ init_JPEG_handler(char *parameter)
 	fprintf(stderr, "JPEG compression quality set to %d\n", quality);
 }
 
+/* only gray and RGB can be written; anything else is refused */
+static J_COLOR_SPACE
+color_space(const image *image)
+{
+	if (image->depth == 1)
+		return JCS_GRAYSCALE;
+	if (image->depth == 3)
+		return JCS_RGB;
+	fprintf(stderr, "JPEG: %d-component images (e.g. CMYK) are not "
+	    "supported\n", image->depth);
+	exit(1);
+}
+
 void
 bitmap_from_jpg(bitmap *dbitmap, image *image, int flags)
 {
@@ -452,7 +470,7 @@ compress_JPEG (image *image)
   cinfo.image_width = image->x; 	/* image width and height, in pixels */
   cinfo.image_height = image->y;
   cinfo.input_components = image->depth;/* # of color components per pixel */
-  cinfo.in_color_space = JCS_RGB; 	/* colorspace of input image */
+  cinfo.in_color_space = color_space(image);
 
   jpeg_set_defaults(&cinfo);
 
@@ -460,7 +478,7 @@ compress_JPEG (image *image)
 
   jpeg_start_compress(&cinfo, TRUE);
 
-  row_stride = image->x * 3;	/* JSAMPLEs per row in image_buffer */
+  row_stride = image->x * image->depth;	/* JSAMPLEs per row */
 
   while (cinfo.next_scanline < cinfo.image_height) {
     row_pointer[0] = & image->img[cinfo.next_scanline * row_stride];
@@ -528,7 +546,7 @@ write_JPEG_file (FILE *outfile, image *image)
   cinfo.image_width = image->x; 	/* image width and height, in pixels */
   cinfo.image_height = image->y;
   cinfo.input_components = image->depth;/* # of color components per pixel */
-  cinfo.in_color_space = JCS_RGB; 	/* colorspace of input image */
+  cinfo.in_color_space = color_space(image);
   /* Now use the library's routine to set default compression parameters.
    * (You must set at least cinfo.in_color_space before calling this,
    * since the defaults depend on the source color space.)
@@ -554,7 +572,7 @@ write_JPEG_file (FILE *outfile, image *image)
    * To keep things simple, we pass one scanline per call; you can pass
    * more if you wish, though.
    */
-  row_stride = image->x * 3;	/* JSAMPLEs per row in image_buffer */
+  row_stride = image->x * image->depth;	/* JSAMPLEs per row */
 
   while (cinfo.next_scanline < cinfo.image_height) {
     /* jpeg_write_scanlines expects an array of pointers to scanlines.
@@ -568,8 +586,7 @@ write_JPEG_file (FILE *outfile, image *image)
   /* Step 6: Finish compression */
 
   jpeg_finish_compress(&cinfo);
-  /* After finish_compress, we can close the output file. */
-  fclose(outfile);
+  /* The caller flushes, checks and closes the file. */
 
   /* Step 7: release JPEG compression object */
 
@@ -695,6 +712,12 @@ read_JPEG_file (FILE *infile)
    * if we asked for color quantization.
    * In this example, we need to make an output work buffer of the right size.
    */
+
+  if ((unsigned long long)cinfo.output_width * cinfo.output_height *
+      cinfo.output_components > 0x3fffffffULL) {
+    fprintf(stderr, "JPEG: image too large\n");
+    exit(1);
+  }
 
   image->x = cinfo.output_width;
   image->y = cinfo.output_height;

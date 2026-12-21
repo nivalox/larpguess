@@ -170,14 +170,14 @@ read_pnm(FILE *fin)
 	image = checkedmalloc(sizeof(*image));
 	memset(image, 0, sizeof(*image));
 
-	const char* const getsRet = fgets(magic, 10, fin);
-	if (getsRet == NULL) {
+	/* "P6" and any whitespace (newline, CR, space) */
+	if (fread(magic, 1, 3, fin) != 3) {
 		fprintf(stderr, "Failed to read the magic value of the image!\n");
 		fprintf(stderr, "This suggest either an I/O error, ");
 		fprintf(stderr, "or that the file is invalid.\n");
 		exit(1);
 	}
-	if (magic[0] != 'P' || !isdigit(magic[1]) || magic[2] != '\n') {
+	if (magic[0] != 'P' || !isdigit(magic[1]) || !isspace((unsigned char)magic[2])) {
 		fprintf(stderr, "Unsupported input file type!\n");
 		exit(1);
 	}
@@ -206,6 +206,12 @@ read_pnm(FILE *fin)
 	if (image->max > 255 || image->max <= 0 || image->x <= 1 ||
 	    image->y <= 1) {
 		fprintf(stderr, "Unsupported value range!\n");
+		exit(1);
+	}
+
+	/* bit counts are int: refuse sizes that would wrap around */
+	if ((unsigned long long)image->x * image->y > 0x3fffffffULL / 3) {
+		fprintf(stderr, "Image too large!\n");
 		exit(1);
 	}
 
@@ -261,10 +267,6 @@ read_pnm(FILE *fin)
 		perror("Error occurred while reading input file");
 		exit(1);
 	}
-	if (feof(fin)) {
-		fprintf(stderr, "Unexpected end of input file!\n");
-		exit(1);
-	}
 
 	return image;
 }
@@ -272,8 +274,16 @@ read_pnm(FILE *fin)
 void
 write_pnm(FILE *fout, image *image)
 {
+	int max = image->max;
+	size_t i, n = (size_t)image->x * image->y * image->depth;
+
+	/* setting the low bit can push a sample above an even maxval */
+	for (i = 0; i < n && max < 255; i++)
+		if (image->img[i] > max)
+			max = image->img[i];
+
 	fprintf(fout, "P%d\n%d %d\n%d\n", image->depth == 1 ? 5 : 6,
-		image->x, image->y, image->max);
+		image->x, image->y, max);
 
 	fwrite(image->img, image->x*image->y*image->depth, sizeof(u_char),
 	       fout);

@@ -610,7 +610,7 @@ make check          # or: ./setup.sh -c
 ```
 
 The suite embeds `tests/message.txt` into the sample JPG, PNG, PNM and PPM images (the PNG fixtures come from `tests/make_png_fixtures.py`),
-extracts it and checks the text, tests stamps/signatures (`tests/sign.sh`, plus an RFC 8032 known-answer self-test via `larpguess selftest`), tests public payloads (`tests/public.sh`: round trips, wrong keys, damaged and tampered images, encrypted-workflow compatibility), and tests `seek_script`. CI runs a full build,
+extracts it and checks the text, tests stamps/signatures (`tests/sign.sh`, plus an RFC 8032 known-answer self-test via `larpguess selftest`), tests public payloads (`tests/public.sh`: round trips, wrong keys, damaged and tampered images, encrypted-workflow compatibility), crash and data-loss regressions (`tests/robust.sh`), and tests `seek_script`. CI runs a full build,
 install, uninstall and test cycle on every push (`.github/workflows/full-check.yml`).
 
 If you change the embedding code, also verify that the output is
@@ -624,12 +624,12 @@ Source layout:
 | Path | Purpose |
 | --- | --- |
 | `src/larpguess.c` | main program, embed/retrieve, option parsing |
-| `src/ui.c` | colors, status lines, interactive menu |
-| `src/jpg.c`, `src/pnm.c`, `src/png.c` | carrier handlers (`png.c` has its own inflate/deflate) |
-| `src/sig.c`, `src/ed25519.c` | stamp/signature trailer, public-payload frame, key files; self-contained SHA-512 + Ed25519 |
-| `src/compat.c`, `src/getopt_compat.c`, `windows/` | Windows portability layer, `getopt_long` for MSVC, hand-written `config.h` |
+| `src/util/ui.c` | colors, status lines, interactive menu |
+| `src/carriers/jpg.c`, `src/carriers/pnm.c`, `src/carriers/png.c` | carrier handlers (`png.c` has its own inflate/deflate) |
+| `src/crypto/sig.c`, `src/crypto/ed25519.c` | stamp/signature trailer, public-payload frame, key files; self-contained SHA-512 + Ed25519 |
+| `src/util/compat.c`, `src/util/getopt_compat.c`, `windows/` | Windows portability layer, `getopt_long` for MSVC, hand-written `config.h` |
 | `build-windows.cmd` | native Windows build (no autotools) |
-| `src/iterator.c`, `src/arc.c`, `src/golay.c`, `src/md5.c` | bit selection, key stream, error correction, hashing |
+| `src/stego/iterator.c`, `src/crypto/arc.c`, `src/stego/golay.c`, `src/crypto/md5.c` | bit selection, key stream, error correction, hashing |
 | `src/jpeg-6b-steg/` | bundled, patched libjpeg 6b |
 | `tests/` | shell tests run by `make check` |
 | `man/` | man pages (regenerated from `.txt` with `man/create-man.sh`, needs `txt2man`) |
@@ -649,7 +649,7 @@ The original OutGuess went unmaintained; the source of the last version, 0.2,
 was [imported from Debian](https://snapshot.debian.org/package/outguess/) or other
 repositories of the Internet. After, patches from Debian and elsewhere were
 applied to create the 0.2.1 release. The details of each release are registered
-in the [ChangeLog](ChangeLog) file. Now, upstream OutGuess is maintained by
+in the [CHANGELOG.md](CHANGELOG.md) file. Now, upstream OutGuess is maintained by
 volunteers under [Resurrecting Open Source
 Projects](https://github.com/resurrecting-open-source-projects).
 
@@ -675,7 +675,7 @@ LarpGuess uses code from the following projects.
 Attributions can also be found in the sources.
 
 * Markus Kuhn's Stirmark software,
-  see [doc/STIRMARK-README](STIRMARK-README)
+  see [docs/STIRMARK-README](docs/STIRMARK-README)
 * the Independent JPEG Group's JPEG software,
   see [src/jpeg-6b-steg/README](src/jpeg-6b-steg/README)
 * the Arc4 random number generator for OpenBSD, (C) 1996 by

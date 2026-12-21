@@ -8,3 +8,5 @@
 /larpguess
 /setup.log
 /.larpguess-prefix
+*.o
+/man/*.1

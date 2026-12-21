@@ -6,6 +6,10 @@
 #
 # This is a test for the seek_script
 
-echo "This is my test" > /tmp/fortune
+export MESSAGE="$PWD/seek-message.txt"
+export LARPGUESS="$PWD/../src/larpguess"
+echo "This is my test" > "$MESSAGE"
 
-../src/seek_script | grep "Best data" || { echo ERROR; exit 1; }
+out=$(../src/tools/seek_script) || { echo ERROR; exit 1; }
+echo "$out" | grep "Best data object was test" || { echo "ERROR: nothing was embedded"; exit 1; }
+rm -f "$MESSAGE" out.jpg

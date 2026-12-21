@@ -135,7 +135,7 @@ if [ -t 1 ] && [ "${TERM:-dumb}" != dumb ]; then FANCY=1; else FANCY=0; fi
 # Rough number of objects `make` will compile, used to scale the compile bar.
 count_make_objects() {
     local n=0 f
-    for f in src/*.c src/jpeg-6b-steg/j*.c; do [ -f "$f" ] && n=$((n + 1)); done
+    for f in src/*.c src/*/*.c src/jpeg-6b-steg/j*.c; do [ -f "$f" ] && n=$((n + 1)); done
     echo $((n > 0 ? n : 60))
 }
 
@@ -314,7 +314,7 @@ do_clean() {
     echo "Vanishing the generated build files"
     rm -rf aclocal.m4 autom4te.cache compile confdefs.h config.* configure \
            depcomp install-sh Makefile.in missing src/Makefile.in test-driver \
-           tests/Makefile.in "$LOG_FILE" "$PREFIX_FILE"
+           tests/Makefile.in man/larpguess.1 man/seek_script.1 "$LOG_FILE" "$PREFIX_FILE"
     exit 0
 }
 
@@ -372,7 +372,8 @@ if [ -z "${CC:-}" ] && ! command -v cc >/dev/null 2>&1 \
     missing="$missing a-C-compiler"
 fi
 need_autoreconf=0
-if [ ! -x configure ] || [ configure.ac -nt configure ]; then
+if [ ! -x configure ] || [ configure.ac -nt configure ] || [ version.txt -nt configure ] \
+   || [ Makefile.am -nt configure ] || [ src/Makefile.am -nt configure ]; then
     need_autoreconf=1
     for tool in autoreconf automake autoconf; do
         command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"

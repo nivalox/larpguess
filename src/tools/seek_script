@@ -3,41 +3,46 @@
 # the best embedding.
 # Copyright 1999 Niels Provos <provos@citi.umich.edu>
 FILES=*.jpg
-MESSAGE=/tmp/fortune
+MESSAGE=${MESSAGE:-/tmp/fortune}
 TMPNAME="out.$$.jpg"
 OUTPUT="out.jpg"
-ARGS="-d $MESSAGE"
-LARPGUESS="larpguess"
+LARPGUESS=${LARPGUESS:-larpguess}
 BEST=0
 WORST=0
 NAME="no name"
 
 if [ ! -f "$MESSAGE" ] ; then
 	echo "The file $MESSAGE does not exist"
-	exit
+	exit 1
+fi
+if ! command -v "$LARPGUESS" >/dev/null 2>&1 ; then
+	echo "$LARPGUESS not found"
+	exit 1
 fi
 
 for name in $FILES
 do
-	echo -n "$name "
-	RESULT=`$LARPGUESS $ARGS $name $TMPNAME 2>&1 | grep "^Total" | awk '{print $4}'`
+	[ -f "$name" ] || continue
+	[ "$name" = "$OUTPUT" ] && continue
+	printf '%s ' "$name"
+	RESULT=`"$LARPGUESS" -d "$MESSAGE" -- "$name" "$TMPNAME" 2>&1 | grep "^Total" | awk '{print $4}'`
 	if [ -z "$RESULT" ] ; then
-		rm $TMPNAME
+		rm -f "$TMPNAME"
 		echo "not possible to embed data"
 		continue;
 	else
 		echo "Bits changed $RESULT"
 	fi
-	if [ $WORST -eq 0 -o $RESULT -gt $WORST ] ; then
+	if [ "$WORST" -eq 0 ] || [ "$RESULT" -gt "$WORST" ] ; then
 		WORST=$RESULT
 	fi
-	if [ $BEST -eq 0 -o $RESULT -lt $BEST ] ; then
+	if [ "$BEST" -eq 0 ] || [ "$RESULT" -lt "$BEST" ] ; then
 		BEST=$RESULT
 		NAME=$name
-		mv $TMPNAME $OUTPUT
+		mv "$TMPNAME" "$OUTPUT"
 		echo NEW best image: $name
 	else
-		rm $TMPNAME
+		rm -f "$TMPNAME"
 	fi
 done
 

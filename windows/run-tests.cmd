@@ -14,7 +14,9 @@ cd /d "%~dp0..\tests"
 set "FAILED=0"
 set "KEY=secret-key-001"
 
-"%L%" --version | findstr /c:"LarpGuess" >nul || call :fail "--version"
+set "VER="
+set /p VER=<..\version.txt
+"%L%" --version | findstr /c:"LarpGuess %VER% " >nul || call :fail "--version does not match version.txt"
 
 for %%F in (test.jpg test.ppm test.pnm test.png test-adam7.png test-gray.png test-alpha.png test-graya.png test-palette.png test-gray4.png) do call :roundtrip %%F
 

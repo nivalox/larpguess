@@ -47,15 +47,15 @@ histogram_runlen(u_char *data, int bits)
 	int what, count, i;
 
 	memset(buckets, 0, sizeof(buckets));
-	what = TEST_BIT(data, 0);
+	what = !!TEST_BIT(data, 0);
 	count = 1;
 	for (i = 1; i < bits; i++) {
-		if (TEST_BIT(data, i) != what) {
+		if (!!TEST_BIT(data, i) != what) {
 			if (count >= MAXRUNLEN)
 				count = MAXRUNLEN - 1;
 			buckets[count]++;
 
-			what = TEST_BIT(data, i);
+			what = !!TEST_BIT(data, i);
 			count = 1;
 		} else
 			count++;
@@ -94,6 +94,8 @@ main(int argc, char *argv[])
 		err(1, "fread(1): %d", res);
 
 	bits = (int)lg_htonl((u_int32_t)bits);
+	if (bits <= 0 || bits > 0x7ffffff0)
+		errx(1, "bad bit count: %d", bits);
 	bytes = (bits + 7) / 8;
 	if ((data = malloc(bytes)) == NULL)
 		err(1, "malloc");

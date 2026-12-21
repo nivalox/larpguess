@@ -4,10 +4,10 @@ dnl
 dnl This file is under the same license of the larpguess.
 
 AC_PREREQ([2.71])
-AC_INIT([larpguess],m4_esyscmd_s([cat version.txt]),[https://github.com/OWNER/larpguess/issues])
-AC_CONFIG_SRCDIR([src/golay.h])
+AC_INIT([larpguess],m4_esyscmd_s([tr -d '\r\n' < version.txt]),[https://github.com/OWNER/larpguess/issues])
+AC_CONFIG_SRCDIR([src/larpguess.c])
 AC_CONFIG_HEADERS([config.h])
-AM_INIT_AUTOMAKE([foreign no-dependencies])
+AM_INIT_AUTOMAKE([foreign no-dependencies subdir-objects])
 
 # Checks for programs.
 AC_PROG_CC
@@ -59,5 +59,6 @@ if test $neederr = yes; then
 fi
 AM_CONDITIONAL([ERRMISS], [test x$ERRMISS = xtrue])
 
-AC_CONFIG_FILES([Makefile src/Makefile tests/Makefile])
+AC_CONFIG_FILES([Makefile src/Makefile tests/Makefile
+                 man/larpguess.1 man/seek_script.1])
 AC_OUTPUT

@@ -72,6 +72,11 @@ iterator_seed(iterator *iter, bitmap *bitmap, u_int16_t seed)
 void
 iterator_adapt(iterator *iter, bitmap *bitmap, int datalen)
 {
-	iter->skipmod = SKIPADJ(bitmap->bits, bitmap->bits - iter->off) *
-		(bitmap->bits - iter->off)/(8 * datalen);
+	int left = bitmap->bits - iter->off;
+	float skip = 0;
+
+	if (left > 0 && datalen > 0)
+		skip = SKIPADJ(bitmap->bits, left) * left/(8 * datalen);
+	/* 0 would divide by zero in iterator_next() */
+	iter->skipmod = skip >= 1 ? (u_int32_t)skip : 1;
 }

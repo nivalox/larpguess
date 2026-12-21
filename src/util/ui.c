@@ -295,6 +295,7 @@ menu_embed(const char *self)
 	argv[n++] = msg;
 	if (ecc)
 		argv[n++] = "-e";
+	argv[n++] = "--";
 	argv[n++] = cover;
 	argv[n++] = out;
 	argv[n] = NULL;
@@ -325,6 +326,7 @@ menu_extract(const char *self)
 	argv[n++] = "-r";
 	if (ecc)
 		argv[n++] = "-e";
+	argv[n++] = "--";
 	argv[n++] = stego;
 	argv[n++] = out;
 	argv[n] = NULL;
