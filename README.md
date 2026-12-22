@@ -643,16 +643,7 @@ matters.
 
 ## Help this project
 
-LarpGuess needs your help. **If you are a programmer** and want to help a nice
-project, this is your opportunity.
-
-The original OutGuess went unmaintained; the source of the last version, 0.2,
-was [imported from Debian](https://snapshot.debian.org/package/outguess/) or other
-repositories of the Internet. After, patches from Debian and elsewhere were
-applied to create the 0.2.1 release. The details of each release are registered
-in the [CHANGELOG.md](CHANGELOG.md) file. Now, upstream OutGuess is maintained by
-volunteers under [Resurrecting Open Source
-Projects](https://github.com/resurrecting-open-source-projects).
+Bug reports, ideas and pull requests are welcome at https://github.com/nivalox/larpguess.
 
 If you are interested in helping, read the [CONTRIBUTING.md](CONTRIBUTING.md) file.
 
@@ -699,8 +690,7 @@ LarpGuess was originally developed by Niels Provos <provos@citi.umich.edu>,
 under the BSD software license. It is completely free for any use including
 commercial.
 
-Currently, source code is maintained by volunteers. Newer versions are
-available at https://github.com/resurrecting-open-source-projects/outguess
+LarpGuess is maintained at https://github.com/nivalox/larpguess
 
 ## File names with spaces
 

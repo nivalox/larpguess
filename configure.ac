@@ -4,7 +4,7 @@ dnl
 dnl This file is under the same license of the larpguess.
 
 AC_PREREQ([2.71])
-AC_INIT([larpguess],m4_esyscmd_s([tr -d '\r\n' < version.txt]),[https://github.com/OWNER/larpguess/issues])
+AC_INIT([larpguess],m4_esyscmd_s([tr -d '\r\n' < version.txt]),[https://github.com/nivalox/larpguess/issues])
 AC_CONFIG_SRCDIR([src/larpguess.c])
 AC_CONFIG_HEADERS([config.h])
 AM_INIT_AUTOMAKE([foreign no-dependencies subdir-objects])

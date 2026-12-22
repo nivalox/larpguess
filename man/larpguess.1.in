@@ -221,7 +221,7 @@ LarpGuess was originally developed by Niels Provos <provos@citi.umich.edu> and
 is maintained by some people.
 .PP
 Currently, source code and newer versions are available at
-https://github.com/resurrecting-open-source-projects/\fBlarpguess\fP
+https://github.com/nivalox/larpguess
 .SH ENVIRONMENT
 .TP
 .B

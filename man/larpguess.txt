@@ -136,7 +136,7 @@ AUTHOR
  is maintained by some people.
 
  Currently, source code and newer versions are available at
- https://github.com/resurrecting-open-source-projects/outguess
+ https://github.com/nivalox/larpguess
 
 ENVIRONMENT
  LARPGUESS_KEY  Passphrase used when -k is not given.
