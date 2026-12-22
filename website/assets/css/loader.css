@@ -1,0 +1,5 @@
+#loader{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:14px;background:var(--bg);transition:opacity .4s,visibility .4s;animation:giveup 0s 4s forwards}
+#loader i{width:44px;height:44px;border-radius:50%;border:4px solid var(--panel);border-top-color:var(--hi);animation:spin .8s linear infinite}
+#loader.done{opacity:0;visibility:hidden}
+@keyframes spin{to{transform:rotate(1turn)}}@keyframes giveup{to{visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#loader i{animation:none}}

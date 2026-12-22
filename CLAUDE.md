@@ -104,3 +104,18 @@ still works.
 - Style: tabs, K&R-ish BSD layout (return type on its own line), matching existing files.
 - Licensing: BSD-style with the original Niels Provos advertising clause; Golay code has
   its own terms in `docs/LICENSE.golay`. Keep copyright headers intact.
+
+## Website
+
+A static site (features, install and usage guides) lives in `website/`. It has no build step.
+
+```
+website/
+  index.html  install.html  usage.html
+  assets/css/  base, layout, components, loader
+  assets/js/   loader, copy, reveal, demo
+```
+
+Deploy on Vercel from the repository root (`vercel.json` serves `website/`), or preview with `python3 -m http.server -d website`.
+
+When commands or options change, update the website pages too. Links to files on GitHub use the `master` branch. Keep `LICENSE.outguess` and the original copyright notices.

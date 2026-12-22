@@ -692,6 +692,23 @@ commercial.
 
 LarpGuess is maintained at https://github.com/nivalox/larpguess
 
+## Website
+
+A static site (features, install and usage guides) lives in `website/`. It has no build step.
+
+```
+website/
+  index.html  install.html  usage.html
+  assets/css/  base, layout, components, loader
+  assets/js/   loader, copy, reveal, demo
+```
+
+Deploy on Vercel from the repository root (`vercel.json` serves `website/`), or preview with `python3 -m http.server -d website`.
+
+## License
+
+New work is under the [BSD 2-Clause License](https://github.com/nivalox/larpguess/blob/master/LICENSE). Code inherited from OutGuess keeps its [original terms](https://github.com/nivalox/larpguess/blob/master/LICENSE.outguess).
+
 ## File names with spaces
 
 Quote names that contain spaces or characters such as `( ) & ; ' $`:

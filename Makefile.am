@@ -13,7 +13,7 @@ SUBDIRS = src tests
 
 man_MANS = man/larpguess.1 man/seek_script.1
 
-EXTRA_DIST = version.txt CHANGELOG.md build-windows.cmd \
+EXTRA_DIST = LICENSE.outguess version.txt CHANGELOG.md build-windows.cmd \
              windows/config.h windows/run-tests.cmd \
              docs/RELEASING.md docs/LICENSE.golay docs/README.jpeg-diff \
              docs/STIRMARK-README man/larpguess.txt man/seek_script.txt \
