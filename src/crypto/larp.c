@@ -9,6 +9,22 @@
 
 #define LGO_DOMAIN	"larpguess-only-v1"
 #define LGO_ROUNDS	100000
+#define LGO_BLOCKS	(1UL << 18)	/* 64 bytes each: 16 MiB */
+
+static void
+wipe(void *p, size_t n)
+{
+	volatile unsigned char *v = p;
+
+	while (n--)
+		*v++ = 0;
+}
+
+void
+lgo_wipe(lgo_keys *k)
+{
+	wipe(k, sizeof(*k));
+}
 
 /* out = SHA-512(a || b) */
 static void
@@ -24,6 +40,7 @@ hash2(unsigned char out[64], const void *a, size_t alen, const void *b,
 	memcpy(buf, a, alen);
 	memcpy(buf + alen, b, blen);
 	lg_sha512(out, buf, alen + blen);
+	wipe(buf, alen + blen);
 	free(buf);
 }
 
@@ -42,6 +59,43 @@ lgo_derive(const char *pass, lgo_keys *k)
 		snprintf(k->place + 2 * i, 3, "%02x", h[i]);
 	hash2(k->enc, master, sizeof(master), "enc", 3);
 	hash2(k->mac, master, sizeof(master), "mac", 3);
+	wipe(master, sizeof(master));
+	wipe(h, sizeof(h));
+}
+
+/*
+ * Per-message keys: a memory-hard mix (scrypt's ROMix shape over SHA-512)
+ * of the passphrase keys and the message salt, so guesses can't be
+ * precomputed and each one costs 16 MiB.
+ */
+static void
+salted(const lgo_keys *k, const unsigned char *salt, lgo_keys *m)
+{
+	unsigned char x[64], *v = malloc(LGO_BLOCKS * 64);
+	unsigned long i, j;
+	int b;
+
+	if (v == NULL) {
+		perror("malloc");
+		exit(1);
+	}
+	hash2(x, k->enc, sizeof(k->enc), salt, LGO_SALTLEN);
+	for (i = 0; i < LGO_BLOCKS; i++) {
+		memcpy(v + 64 * i, x, 64);
+		lg_sha512(x, x, 64);
+	}
+	for (i = 0; i < LGO_BLOCKS; i++) {
+		j = (x[0] | (unsigned long)x[1] << 8 |
+		    (unsigned long)x[2] << 16) % LGO_BLOCKS;
+		for (b = 0; b < 64; b++)
+			x[b] ^= v[64 * j + b];
+		lg_sha512(x, x, 64);
+	}
+	hash2(m->enc, x, sizeof(x), "enc", 3);
+	hash2(m->mac, x, sizeof(x), k->mac, sizeof(k->mac));
+	wipe(x, sizeof(x));
+	wipe(v, LGO_BLOCKS * 64);
+	free(v);
 }
 
 /* HMAC-SHA512 */
@@ -86,6 +140,7 @@ lgo_seal(const lgo_keys *k, const unsigned char *msg, size_t len,
     size_t *outlen, const char **err)
 {
 	unsigned char *out, tag[64];
+	lgo_keys m;
 
 	if (len > LGS_MAXTOTAL - LGO_OVERHEAD) {
 		*err = "message too large for --larponly";
@@ -98,29 +153,47 @@ lgo_seal(const lgo_keys *k, const unsigned char *msg, size_t len,
 		return NULL;
 	}
 	memcpy(out + LGO_SALTLEN, msg, len);
-	crypt_stream(k, out, out + LGO_SALTLEN, len);
-	hmac(tag, k->mac, out, LGO_SALTLEN + len);
+	salted(k, out, &m);
+	crypt_stream(&m, out, out + LGO_SALTLEN, len);
+	hmac(tag, m.mac, out, LGO_SALTLEN + len);
+	lgo_wipe(&m);
 	memcpy(out + LGO_SALTLEN + len, tag, LGO_TAGLEN);
 	*outlen = len + LGO_OVERHEAD;
 	return out;
 }
 
+static int
+check_tag(const lgo_keys *k, const unsigned char *data, size_t n)
+{
+	unsigned char tag[64], diff = 0;
+	int i;
+
+	hmac(tag, k->mac, data, LGO_SALTLEN + n);
+	for (i = 0; i < LGO_TAGLEN; i++)
+		diff |= tag[i] ^ data[LGO_SALTLEN + n + i];
+	return diff ? -1 : 0;
+}
+
 int
 lgo_open(const lgo_keys *k, unsigned char *data, size_t len, size_t *msglen)
 {
-	unsigned char tag[64], diff = 0;
+	lgo_keys m;
 	size_t n;
-	int i;
 
 	if (len < LGO_OVERHEAD)
 		return -1;
 	n = len - LGO_OVERHEAD;
-	hmac(tag, k->mac, data, LGO_SALTLEN + n);
-	for (i = 0; i < LGO_TAGLEN; i++)
-		diff |= tag[i] ^ data[LGO_SALTLEN + n + i];
-	if (diff)
-		return -1;
-	crypt_stream(k, data, data + LGO_SALTLEN, n);
+	salted(k, data, &m);
+	if (check_tag(&m, data, n) != 0) {
+		/* payloads made by 0.6.5 use the unsalted keys */
+		m = *k;
+		if (check_tag(&m, data, n) != 0) {
+			lgo_wipe(&m);
+			return -1;
+		}
+	}
+	crypt_stream(&m, data, data + LGO_SALTLEN, n);
+	lgo_wipe(&m);
 	memmove(data, data + LGO_SALTLEN, n);
 	*msglen = n;
 	return 0;

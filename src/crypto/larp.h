@@ -21,6 +21,9 @@ typedef struct {
 
 void lgo_derive(const char *pass, lgo_keys *k);
 
+/* Clears key material. */
+void lgo_wipe(lgo_keys *k);
+
 /* Caller frees. NULL on error (with *err set to a static string). */
 unsigned char *lgo_seal(const lgo_keys *k, const unsigned char *msg,
     size_t len, size_t *outlen, const char **err);

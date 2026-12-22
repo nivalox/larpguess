@@ -5,7 +5,7 @@ Guidance for Claude (and other AI assistants) working in this repository.
 ## What this is
 
 LarpGuess is a fork of [OutGuess](https://github.com/resurrecting-open-source-projects/outguess) 0.4,
-a universal steganography tool (PPM/PNM/PNG/JPEG carriers). It keeps OutGuess' embedding
+a universal steganography tool (PPM/PNM/PNG/JPEG, txt/md, mp3 and mp4-family carriers). It keeps OutGuess' embedding
 format and license, and adds C23 / modern-toolchain fixes, colored output, long options
 and an interactive menu. Written in C, built with GNU autotools.
 
@@ -48,6 +48,8 @@ still works.
 | `src/carriers/jpg.c/.h` | JPEG carrier handler (DCT coefficients, statistics preservation) |
 | `src/carriers/pnm.c/.h` | PNM/PPM carrier handler |
 | `src/carriers/png.c/.h` | PNG carrier handler; self-contained inflate/deflate, reuses the PNM bit functions |
+| `src/carriers/blob.c/.h` | txt/md (zero-width characters), mp3 (APEv2 item), mp4/m4a/m4v/mov (`free` box); payload stored whole, driven by `blob_run` |
+| `src/crypto/larp.c/.h` | `--larponly`: passphrase-derived placement key, encryption and HMAC-SHA512 tag; 48 bytes overhead |
 | `src/crypto/sig.c/.h`, `src/crypto/ed25519.c/.h` | hidden stamp + Ed25519 signature trailer appended to the message before embedding (`LGS1` magic at the end; absent unless --signature/--sign is used); self-contained SHA-512/Ed25519, verified against RFC 8032 by `larpguess selftest` and against Python `cryptography`. Also the `--public` frame (`LGP1` + payload + CRC-32): `lgs_pub_wrap/unwrap` |
 | `src/util/compat.c/.h` | all POSIX/Windows differences (`lg_*`); `windows.h` is only included here because it clashes with libjpeg's `boolean`/`INT32` |
 | `build-windows.cmd`, `windows/` | native Windows build and tests (no autotools); needs `LARP_NEED_GETOPT` only for MSVC |
@@ -63,6 +65,15 @@ still works.
 
 ## Conventions and gotchas
 
+- The version is set only in `version.txt`; add a `CHANGELOG.md` entry with each bump.
+- New source files go in both `src/Makefile.am` and `build-windows.cmd`.
+- `join_name` rejoins unquoted names with spaces for `hide`/`read`; it must never
+  guess when the first word is itself a file.
+- Text/audio/video covers use `--larponly` unless `--public`. Changing `larp.c` or
+  `blob.c` formats breaks files already made. Tests: `tests/blob.sh`, `tests/robust.sh`.
+- With a passphrase, a public payload must be refused unless `--public` is given.
+- `lgo_open` tries salted keys first, then the unsalted 0.6.5 keys. Keep both.
+  The bit-placement key on images is still unsalted, because it is needed to find the salt.
 - **Embedding format compatibility is sacred.** Files embedded by older builds (and by
   upstream OutGuess 0.4) must still extract. After touching `larpguess.c`, `jpg.c`,
   `pnm.c`, `iterator.c`, `arc.c` or `golay.c`, embed the same input with the old and new

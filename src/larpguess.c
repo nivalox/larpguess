@@ -1214,9 +1214,11 @@ larp_retrieve(bitmap *bm, int flags, const char *pass, u_char **out,
 	dec = decode_data(enc, &len, &ltas, flags);
 	free(enc);
 	if (len <= 0 || lgo_open(&k, dec, (size_t)len, &mlen) != 0) {
+		lgo_wipe(&k);
 		free(dec);
 		return -1;
 	}
+	lgo_wipe(&k);
 	*out = dec;
 	*outlen = (int)mlen;
 	return 0;
@@ -1405,10 +1407,43 @@ check_trailer(const u_char *data, int *datalen, const char *verify_path,
 		*datalen = (int)si.msglen;
 }
 
+/*
+ * An unquoted name with spaces arrives as several arguments. Return them
+ * joined if that names an existing, supported carrier and the first word
+ * alone is not a file; otherwise NULL. Runs of spaces can't be recovered.
+ */
+static char *
+join_name(char **argv, int n)
+{
+	static char buf[4096];
+	size_t len = 0;
+	FILE *f;
+	int i;
+
+	if ((f = fopen(argv[0], "rb")) != NULL) {
+		fclose(f);
+		return NULL;
+	}
+	for (i = 0; i < n; i++) {
+		int w = snprintf(buf + len, sizeof(buf) - len, "%s%s",
+		    i ? " " : "", argv[i]);
+
+		if (w < 0 || (size_t)w >= sizeof(buf) - len)
+			return NULL;
+		len += w;
+	}
+	if (!blob_type(buf) && get_handler(buf) == NULL)
+		return NULL;
+	if ((f = fopen(buf, "rb")) == NULL)
+		return NULL;
+	fclose(f);
+	return buf;
+}
+
 /* hide into / read from a text, audio or video file */
 static void
 blob_run(int type, char **argv, int argc, const char *datafile,
-    const char *key, const char *verify_path, int dopublic)
+    const char *key, const char *verify_path, int dopublic, int sealed_only)
 {
 	u_char *file, *out;
 	const char *err = NULL;
@@ -1445,6 +1480,12 @@ blob_run(int type, char **argv, int argc, const char *datafile,
 			ui_err("damaged public payload\n");
 			exit(1);
 		}
+		if (rc == LGP_OK && sealed_only) {
+			ui_err("%s holds a public payload, "
+			    "not one sealed with your passphrase; use --public "
+			    "to read it\n", argv[0]);
+			exit(1);
+		}
 		if (rc == LGP_OK) {
 			public_ok = 1;
 			memmove(out, inner, ilen);
@@ -1460,6 +1501,7 @@ blob_run(int type, char **argv, int argc, const char *datafile,
 				exit(1);
 			}
 			n = m;
+			lgo_wipe(&k);
 		}
 		mlen = (int)n;
 		check_trailer(out, &mlen, verify_path, public_ok);
@@ -1716,6 +1758,20 @@ main(int argc, char **argv)
 	argc -= optind;
 	argv += optind;
 
+	{
+		/* hide <message> <cover words...>, or read <file words...> */
+		int skip = (verb == VERB_HIDE && data == NULL) ? 1 : 0;
+		char *name;
+
+		if ((verb == VERB_HIDE || verb == VERB_READ) &&
+		    argc - skip >= 2 &&
+		    (name = join_name(argv + skip, argc - skip)) != NULL) {
+			argv[skip] = name;
+			argc = skip + 1;
+			argv[argc] = NULL;
+		}
+	}
+
 	if (verb == VERB_HIDE && !dohelp && !doversion && !domenu) {
 		/* hide --signature <cover> <out>: a stamp, no message text */
 		int stamp_only = data == NULL && (dosig || sign_path != NULL) &&
@@ -1756,6 +1812,8 @@ main(int argc, char **argv)
 		if (data == NULL || argc != 2) {
 			ui_err("usage: %s hide <message file or text> <cover image> "
 			    "[output image]\n", progname);
+			ui_info("put names with spaces in quotes: "
+			    "\"My Song.mp3\"\n");
 			exit(1);
 		}
 	}
@@ -1999,7 +2057,8 @@ main(int argc, char **argv)
 		}
 		blob_run(blob_type(argv[0]), argv, argc,
 		    doretrieve ? NULL : (const char *)data, key, verify_path,
-		    dopublic);
+		    dopublic, !dopublic && (dolarp || key_given ||
+		    (envkey != NULL && *envkey != '\0')));
 		return 0;
 	}
 
@@ -2326,6 +2385,7 @@ main(int argc, char **argv)
 	free_pnm(image);
 
 	cleanup_path = NULL;	/* success: keep the output file */
+	lgo_wipe(&lk);
 	return 0;
 }
 

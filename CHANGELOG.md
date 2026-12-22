@@ -1,5 +1,15 @@
 # Update log
 
+## 0.6.6 - 2026-12-22
+
+- `hide` and `read` now accept an unquoted cover name with spaces.
+- The usage error now tells you to quote names with spaces.
+- With a passphrase, `read` no longer accepts a public payload from text, audio
+  or video files.
+- `--larponly` keys are now salted per message and costlier to guess. 0.6.5
+  files still open; 0.6.5 can't read new ones.
+- Keys are wiped after use, and the man page lists the new formats.
+
 ## 0.6.5 - 2026-12-22
 
 ### New features

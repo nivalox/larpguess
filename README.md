@@ -14,7 +14,7 @@
 3. [Installation](#installation)
    - [setup.sh](#setupsh-recommended) / [options](#setupsh-options) / [Termux](#termux-android) / [Windows](#windows-native) / [manual build](#manual-build) / [uninstall](#uninstalling)
 4. [Usage](#usage)
-   - [Hide and extract](#hide-and-extract-a-message) / [Passphrases](#passphrases) / [Formats and capacity](#supported-formats-and-capacity) / [JPEG quality](#jpeg-quality) / [Two messages](#two-messages-plausible-deniability) / [Stamps and signatures](#stamps-and-signatures) / [Public payloads](#public-payloads-no-passphrase) / [Interactive menu](#interactive-menu) / [Scripting](#scripting-and-color)
+   - [Hide and extract](#hide-and-extract-a-message) / [Passphrases](#passphrases) / [Formats and capacity](#supported-formats-and-capacity) / [JPEG quality](#jpeg-quality) / [Two messages](#two-messages-plausible-deniability) / [Stamps and signatures](#stamps-and-signatures) / [Public payloads](#public-payloads-no-passphrase) / [Interactive menu](#interactive-menu) / [Names with spaces](#file-names-with-spaces) / [Text, audio, video](#text-audio-and-video-covers) / [Scripting](#scripting-and-color)
 5. [Option reference](#option-reference)
 6. [Recipes](#recipes)
 7. [Helper programs](#helper-programs)
@@ -58,7 +58,7 @@ information into the redundant bits of data sources. The nature of the data
 source is irrelevant to the core of LarpGuess. The program relies on data
 specific handlers that will extract redundant bits and write them back after
 modification. Currently only the PPM (Portable Pixel Map), PNM (Portable Any
-Map), PNG, and JPEG image formats are supported, although LarpGuess could use any
+Map), PNG, and JPEG image formats are supported (plus [text, audio and video files](#text-audio-and-video-covers)), although LarpGuess could use any
 kind of data, as long as a handler were provided.
 
 Steganography is the art and science of hiding that communication is happening.
@@ -702,6 +702,18 @@ commercial.
 Currently, source code is maintained by volunteers. Newer versions are
 available at https://github.com/resurrecting-open-source-projects/outguess
 
+## File names with spaces
+
+Quote names that contain spaces or characters such as `( ) & ; ' $`:
+
+```sh
+larpguess hide "my message" "/storage/emulated/0/Music/Some Song @shorts.mp3"
+```
+
+Without an output name, the result is saved next to the cover as `name-hidden.ext`.
+`hide` and `read` also rejoin an unquoted cover name with single spaces when no
+output name is given. Quotes are still needed for repeated spaces and shell characters.
+
 ## Text, audio and video covers
 
 ```sh
@@ -716,3 +728,7 @@ These hide data from normal viewing and playback, not from someone inspecting th
 `txt` uses invisible Unicode characters (a hex view shows them, and some apps strip them);
 `mp3`/`mp4`/`m4a` keep the data in a tag or box that players skip, and re-encoding removes it.
 `-D`, `-e`, `-m` and `scan` are for image covers only.
+
+Without `--public`, these formats always use `--larponly` sealing, so OutGuess
+cannot read them. With a passphrase, `read` refuses public
+payloads unless you add `--public`.

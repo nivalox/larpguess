@@ -18,5 +18,8 @@ for x in txt mp3 m4a mp4; do
 	$L --public -d $S/message.txt $d/c.$x $d/p.$x || exit 1
 	$L -r $d/p.$x $d/out || exit 1
 	cmp $S/message.txt $d/out || exit 1
+	# a public payload must not pass for a sealed one
+	$L -k pw -r $d/p.$x $d/forged && exit 1
+	LARPGUESS_KEY=pw $L -r $d/p.$x $d/forged && exit 1
 done
 rm -rf $d
