@@ -235,3 +235,5 @@ Disable colored output.
 Every option has a long form, see \fBlarpguess --help\fP. Also available:
 \fB--menu\fP, \fB--version\fP, \fB--color\fP[=auto|always|never],
 \fB--no-color\fP, \fB--no-foil\fP.
+.PP
+\fB--larponly\fP hides in a format only LarpGuess reads (not with \fB--public\fP, \fB-D\fP or \fB-K\fP).

@@ -18,11 +18,13 @@ bin_PROGRAMS = larpguess larpguess-histogram
 larpguess_DEPENDENCIES = ./jpeg-6b-steg/libjpeg.a
 
 larpguess_SOURCES = larpguess.c larpguess.h \
+    carriers/blob.c carriers/blob.h \
     carriers/jpg.c carriers/jpg.h \
     carriers/png.c carriers/png.h \
     carriers/pnm.c carriers/pnm.h \
     crypto/arc.c crypto/arc.h \
     crypto/ed25519.c crypto/ed25519.h \
+    crypto/larp.c crypto/larp.h \
     crypto/sig.c crypto/sig.h \
     stego/golay.c stego/golay.h \
     stego/iterator.c stego/iterator.h \

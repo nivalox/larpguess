@@ -6,6 +6,7 @@ TESTS = embed_extract_jpg.sh \
         sign.sh \
         public.sh \
         robust.sh \
+        blob.sh \
         test_seek.sh
 
 CLEANFILES =  alias-* \

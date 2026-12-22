@@ -150,4 +150,5 @@ LONG OPTIONS
  --sign <keyfile>     sign the hidden message (built-in Ed25519)
  --verify <pubfile>   require a valid signature when extracting (exit 3 otherwise)
  --public             hide as plain text, readable without a passphrase (see above)
+ --larponly           format only LarpGuess reads (not with --public, -D, -K)
  keygen <name>        create <name>.key and <name>.pub; selftest runs crypto tests.

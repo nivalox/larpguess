@@ -78,6 +78,8 @@
 #include "iterator.h"
 #include "ui.h"
 #include "sig.h"
+#include "larp.h"
+#include "blob.h"
 
 #if defined(_WIN32) && defined(__MINGW32__)
 /* cmd.exe and PowerShell do not expand *.jpg: let the C runtime do it */
@@ -956,7 +958,8 @@ munmap_file(u_char *data, int len)
 #endif
 
 enum { OPT_COLOR = 256, OPT_NOCOLOR, OPT_NOFOIL, OPT_SIGNATURE, OPT_SIGN,
-       OPT_VERIFY, OPT_KEYGEN, OPT_PUBLIC };
+       OPT_VERIFY, OPT_KEYGEN, OPT_PUBLIC,
+       OPT_LARPONLY };
 
 /* set by `scan` for the copy of ourselves that examines one image */
 #define SCAN_ENV	"LARPGUESS_SCAN_CHILD"
@@ -989,6 +992,7 @@ static const struct option longopts[] = {
 	{ "verify",     required_argument, NULL, OPT_VERIFY },
 	{ "keygen",     required_argument, NULL, OPT_KEYGEN },
 	{ "public",     no_argument,       NULL, OPT_PUBLIC },
+	{ "larponly",   no_argument,       NULL, OPT_LARPONLY },
 	{ "fourier",    no_argument,       NULL, 'f' },
 	{ NULL, 0, NULL, 0 }
 };
@@ -1184,6 +1188,41 @@ print_preview(FILE *f, FILE *tmp, long size)
 }
 
 /*
+ * Look for a --larponly payload made with this passphrase. Silent and safe on
+ * any image, like public_retrieve(). Returns 0 and sets *out on success.
+ */
+static int
+larp_retrieve(bitmap *bm, int flags, const char *pass, u_char **out,
+    int *outlen)
+{
+	iterator liter;
+	struct arc4_stream las, ltas;
+	lgo_keys k;
+	u_char *enc, *dec;
+	size_t mlen;
+	int len;
+
+	flags |= STEG_PROBE;
+	lgo_derive(pass, &k);
+	arc4_initkey(&las, "Encryption", k.place, strlen(k.place));
+	ltas = las;
+	iterator_init(&liter, bm, k.place, strlen(k.place));
+
+	enc = steg_retrieve(&len, bm, &liter, &las, flags);
+	if (enc == NULL)
+		return -1;
+	dec = decode_data(enc, &len, &ltas, flags);
+	free(enc);
+	if (len <= 0 || lgo_open(&k, dec, (size_t)len, &mlen) != 0) {
+		free(dec);
+		return -1;
+	}
+	*out = dec;
+	*outlen = (int)mlen;
+	return 0;
+}
+
+/*
  * Look for a public (--public) payload: plain text, located with the fixed
  * key LGS_PUBLIC_KEY, framed and checksummed. Nothing is printed and nothing
  * can exit, so it is safe to call on any image to see whether it holds one.
@@ -1245,6 +1284,11 @@ print_help(FILE *f, const char *progname)
 	help_opt(f, "", "also: embed/write, extract/reveal/show, check/detect");
 	help_opt(f, "menu | help | version", "same as -M | -h | -V");
 
+	ui_print(f, "\n{b}{yel}COVERS{/}\n");
+	help_opt(f, "jpg png ppm pnm", "hidden in the image data");
+	help_opt(f, "txt md", "invisible Unicode characters");
+	help_opt(f, "mp3 m4a mp4 m4v mov", "stored in a part players skip");
+
 	ui_print(f, "\n{b}{yel}MODES{/}\n");
 	help_opt(f, "-d, --data <file>", "embed <file> into the input image");
 	help_opt(f, "-r, --retrieve", "extract a hidden message from the input");
@@ -1254,6 +1298,7 @@ print_help(FILE *f, const char *progname)
 	help_opt(f, "-k, --key <key>", "passphrase (or set $LARPGUESS_KEY)");
 	help_opt(f, "-K, --key2 <key>", "passphrase for the 2nd dataset");
 	help_opt(f, "-D, --data2 <file>", "2nd dataset (plausible deniability)");
+	help_opt(f, "--larponly", "format only LarpGuess reads (OutGuess can't)");
 
 	ui_print(f, "\n{b}{yel}PUBLIC PAYLOADS{/} {dim}(plain text, no passphrase: anyone can read it){/}\n");
 	help_opt(f, "--public", "on hide: store the message as readable plain text");
@@ -1303,6 +1348,134 @@ print_help(FILE *f, const char *progname)
 	ui_print(f, "  %s --verify alice.pub -r out.png msg.out\n\n", prog);
 }
 
+/* report stamp and signature, and cut the trailer off the message */
+static void
+check_trailer(const u_char *data, int *datalen, const char *verify_path,
+    int public_ok)
+{
+	lgs_info si;
+	int signed_ = lgs_parse(data, (size_t)*datalen, &si);
+	unsigned char want[ED_PUBLEN];
+	char fp[32];
+
+	if (verify_path != NULL) {
+		int rc = lgs_load_public(verify_path, want);
+
+		if (rc != 0) {
+			ui_err(rc == -1 ? "can't open key file '%s': %s\n"
+			    : "'%s' is not a LarpGuess public key%s\n",
+			    verify_path, rc == -1 ? strerror(errno) : "");
+			exit(1);
+		}
+	}
+	if (public_ok)
+		ui_print(stderr, "{cyn}Payload:{/} {yel}public{/} - plain text, "
+		    "no passphrase%s\n", signed_ && si.has_sig ? "" :
+		    " {dim}(unsigned: nobody vouches for the content){/}");
+	if (signed_ && si.has_stamp)
+		ui_print(stderr, "{cyn}Stamp:{/} %s\n", printable_stamp(si.stamp));
+	if (signed_ && si.has_sig) {
+		lgs_fingerprint(si.pub, fp, sizeof(fp));
+		if (!si.valid) {
+			ui_err("BAD signature (key %s): the message was altered "
+			    "or the signature is forged\n", fp);
+			exit(3);
+		}
+		if (verify_path != NULL && memcmp(si.pub, want, ED_PUBLEN) != 0) {
+			ui_err("valid signature, but by key %s which is not %s\n",
+			    fp, verify_path);
+			exit(3);
+		}
+		if (verify_path != NULL)
+			ui_print(stderr, "{grn}{b}Signature valid{/} - signed by %s "
+			    "{dim}(matches %s){/}\n", fp, verify_path);
+		else if (public_ok)
+			/* anybody can write a public payload with a key of their own */
+			ui_print(stderr, "{yel}Signature consistent{/} with the key inside "
+			    "the image (%s), {b}author NOT verified{/}: that key proves "
+			    "nothing about who signed. Use --verify <pub file>\n", fp);
+		else
+			ui_print(stderr, "{grn}Signature valid{/} - signed by key %s "
+			    "{dim}(embedded key; use --verify <pub file> to pin the signer){/}\n", fp);
+	} else if (verify_path != NULL) {
+		ui_err("no signature found in the message\n");
+		exit(3);
+	}
+	if (signed_)
+		*datalen = (int)si.msglen;
+}
+
+/* hide into / read from a text, audio or video file */
+static void
+blob_run(int type, char **argv, int argc, const char *datafile,
+    const char *key, const char *verify_path, int dopublic)
+{
+	u_char *file, *out;
+	const char *err = NULL;
+	size_t n;
+	int flen, mlen, public_ok = 0;
+	FILE *f = stdout;
+
+	mmap_file(argv[0], &file, &flen);
+	if (datafile != NULL) {
+		u_char *msg;
+
+		mmap_file((char *)datafile, &msg, &mlen);
+		if (mlen <= 0 || mlen > LGS_MAXTOTAL) {
+			ui_err("the message is empty or larger than 65535 bytes\n");
+			exit(1);
+		}
+		out = blob_hide(type, file, (size_t)flen, msg, (size_t)mlen, &n,
+		    &err);
+		munmap_file(msg, mlen);
+	} else
+		out = blob_find(type, file, (size_t)flen, &n, &err);
+	munmap_file(file, flen);	/* before writing: may be the same file */
+	if (out == NULL) {
+		ui_err("%s: %s\n", argv[0], err);
+		exit(1);
+	}
+
+	if (datafile == NULL) {
+		const unsigned char *inner;
+		size_t ilen;
+		int rc = lgs_pub_unwrap(out, n, &inner, &ilen);
+
+		if (rc == LGP_DAMAGED) {
+			ui_err("damaged public payload\n");
+			exit(1);
+		}
+		if (rc == LGP_OK) {
+			public_ok = 1;
+			memmove(out, inner, ilen);
+			n = ilen;
+		} else {
+			lgo_keys k;
+			size_t m;
+
+			lgo_derive(key, &k);
+			if (dopublic || lgo_open(&k, out, n, &m) != 0) {
+				ui_err("can't open the payload (wrong passphrase "
+				    "or altered file)\n");
+				exit(1);
+			}
+			n = m;
+		}
+		mlen = (int)n;
+		check_trailer(out, &mlen, verify_path, public_ok);
+		n = (size_t)mlen;
+	}
+
+	if (argc == 2)
+		f = open_output(argv[1]);
+	else if (!lg_isatty(STDOUT_FILENO))
+		lg_set_binary(stdout);
+	fwrite(out, 1, n, f);
+	finish_output(f);
+	free(out);
+	cleanup_path = NULL;
+}
+
 int
 main(int argc, char **argv)
 {
@@ -1333,6 +1506,8 @@ main(int argc, char **argv)
 	char *sig_text = NULL, *sign_path = NULL, *verify_path = NULL;
 	char *keygen_name = NULL;
 	int dosig = 0, dopublic = 0, key_given = 0, public_ok = 0;
+	int dolarp = 0, larp_ok = 0;
+	lgo_keys lk;
 	int scan_saved_fd = -1;
 	char **orig_argv;
 #ifdef FOURIER
@@ -1445,6 +1620,9 @@ main(int argc, char **argv)
 		case OPT_PUBLIC:
 			dopublic = 1;
 			break;
+		case OPT_LARPONLY:
+			dolarp = 1;
+			break;
 		case OPT_NOFOIL:
 			foil = 0;
 			break;
@@ -1541,8 +1719,9 @@ main(int argc, char **argv)
 	if (verb == VERB_HIDE && !dohelp && !doversion && !domenu) {
 		/* hide --signature <cover> <out>: a stamp, no message text */
 		int stamp_only = data == NULL && (dosig || sign_path != NULL) &&
-		    argc == 2 && get_handler(argv[0]) != NULL &&
-		    get_handler(argv[1]) != NULL;
+		    argc == 2 &&
+		    (blob_type(argv[0]) || get_handler(argv[0]) != NULL) &&
+		    (blob_type(argv[1]) || get_handler(argv[1]) != NULL);
 
 		if (data == NULL && !stamp_only && argc >= 2 && argc <= 3) {
 			/* hide <message|text> <cover> [out] */
@@ -1588,6 +1767,20 @@ main(int argc, char **argv)
 		exit(1);
 	}
 
+	if (argc >= 1 && !doscan && blob_type(argv[0])) {
+		if (data2 != NULL || doerror || mark) {
+			ui_err("-D, -e and -m only work with image covers\n");
+			exit(1);
+		}
+		if (!doretrieve && !dopublic)
+			dolarp = 1;
+	}
+
+	if (dolarp && (dopublic || key2 != NULL || data2 != NULL)) {
+		ui_err("--larponly can't be combined with %s\n",
+		    dopublic ? "--public" : (key2 != NULL ? "-K" : "-D"));
+		exit(1);
+	}
 	if (!doretrieve && data2 != NULL && key2 == NULL) {
 		ui_err("-D needs a passphrase for the second message (-K)\n");
 		exit(1);
@@ -1646,6 +1839,40 @@ main(int argc, char **argv)
 		ui_print(stderr, "{cyn}Signature:{/} %s%s%s\n",
 		    dosig ? "stamp " : "", dosig ? (sig_text ? sig_text : LGS_DEFAULT_STAMP) : "",
 		    sign_path ? (dosig ? " + Ed25519 signature" : "Ed25519 signature") : "");
+	}
+
+	if (!doretrieve && dolarp && data != NULL) {
+		unsigned char *mapped = NULL, *sealed;
+		const char *err = NULL;
+		size_t slen;
+		int mlen = 0;
+		FILE *tf;
+
+		lgo_derive(key, &lk);
+		mmap_file((char *)data, &mapped, &mlen);
+		sealed = lgo_seal(&lk, mapped, (size_t)mlen, &slen, &err);
+		munmap_file(mapped, mlen);
+		if (sealed == NULL) {
+			ui_err("%s\n", err);
+			exit(1);
+		}
+		if (lg_make_temp(tmp_pub_path, sizeof(tmp_pub_path), "larpguess-only") != 0) {
+			tmp_pub_path[0] = '\0';
+			ui_err("can't create a temporary file: %s\n", strerror(errno));
+			exit(1);
+		}
+		tf = fopen(tmp_pub_path, "wb");
+		if (tf == NULL || fwrite(sealed, 1, slen, tf) != slen ||
+		    fclose(tf) != 0) {
+			ui_err("can't write the temporary payload file\n");
+			exit(1);
+		}
+		free(sealed);
+		data = (u_char *)tmp_pub_path;
+		ui_print(stderr, "{cyn}Payload:{/} {yel}larponly{/}\n");
+		if (strcmp(key, "Default key") == 0)
+			ui_print(stderr, "{dim}(no -k: anyone with LarpGuess can read it){/}\n");
+		key = lk.place;
 	}
 
 	if (!doretrieve && dopublic && data != NULL) {
@@ -1757,6 +1984,23 @@ main(int argc, char **argv)
 			ui_err("expected <input file> and <output file>\n");
 		ui_info("try '%s --help' for usage\n", progname);
 		exit(1);
+	}
+
+	if (argc >= 1 && !doscan && !extractonly && blob_type(argv[0])) {
+		if (!doretrieve && blob_type(argv[1]) != blob_type(argv[0])) {
+			ui_err("the output must be the same kind of file as the "
+			    "cover\n");
+			exit(1);
+		}
+		if (doretrieve && argc == 2 && same_file(argv[0], argv[1])) {
+			ui_err("refusing to overwrite the cover with the "
+			    "extracted message\n");
+			exit(1);
+		}
+		blob_run(blob_type(argv[0]), argv, argc,
+		    doretrieve ? NULL : (const char *)data, key, verify_path,
+		    dopublic);
+		return 0;
 	}
 
 	if (argc >= 1) {
@@ -1982,8 +2226,8 @@ main(int argc, char **argv)
 		 * first and the classic default-key path is the fallback.
 		 * With a passphrase only the classic (encrypted) path runs.
 		 */
-		if (dopublic || !(key_given ||
-		    (envkey != NULL && *envkey != '\0'))) {
+		if (!dolarp && (dopublic || !(key_given ||
+		    (envkey != NULL && *envkey != '\0')))) {
 			int prc = public_retrieve(&bitmap, cfg1.flags, &data,
 			    &datalen);
 
@@ -2004,6 +2248,18 @@ main(int argc, char **argv)
 		}
 
 		if (!public_ok) {
+			if (larp_retrieve(&bitmap, cfg1.flags, key, &data,
+			    &datalen) == 0) {
+				larp_ok = 1;
+				ui_print(stderr, "{cyn}Payload:{/} {yel}larponly{/}\n");
+			} else if (dolarp) {
+				ui_err("no --larponly payload found (wrong passphrase, "
+				    "altered image, or add -e if it was used)\n");
+				exit(1);
+			}
+		}
+
+		if (!public_ok && !larp_ok) {
 			/* Initialize random data stream */
 			arc4_initkey(&as,  "Encryption", key, strlen(key));
 			tas = as;
@@ -2022,58 +2278,7 @@ main(int argc, char **argv)
 			}
 		}
 
-		{
-			lgs_info si;
-			int signed_ = lgs_parse(data, (size_t)datalen, &si);
-			unsigned char want[ED_PUBLEN];
-			char fp[32];
-
-			if (verify_path != NULL) {
-				int rc = lgs_load_public(verify_path, want);
-
-				if (rc != 0) {
-					ui_err(rc == -1 ? "can't open key file '%s': %s\n"
-					    : "'%s' is not a LarpGuess public key%s\n",
-					    verify_path, rc == -1 ? strerror(errno) : "");
-					exit(1);
-				}
-			}
-			if (public_ok)
-				ui_print(stderr, "{cyn}Payload:{/} {yel}public{/} - plain text, "
-				    "no passphrase%s\n", signed_ && si.has_sig ? "" :
-				    " {dim}(unsigned: nobody vouches for the content){/}");
-			if (signed_ && si.has_stamp)
-				ui_print(stderr, "{cyn}Stamp:{/} %s\n", printable_stamp(si.stamp));
-			if (signed_ && si.has_sig) {
-				lgs_fingerprint(si.pub, fp, sizeof(fp));
-				if (!si.valid) {
-					ui_err("BAD signature (key %s): the message was altered "
-					    "or the signature is forged\n", fp);
-					exit(3);
-				}
-				if (verify_path != NULL && memcmp(si.pub, want, ED_PUBLEN) != 0) {
-					ui_err("valid signature, but by key %s which is not %s\n",
-					    fp, verify_path);
-					exit(3);
-				}
-				if (verify_path != NULL)
-					ui_print(stderr, "{grn}{b}Signature valid{/} - signed by %s "
-					    "{dim}(matches %s){/}\n", fp, verify_path);
-				else if (public_ok)
-					/* anybody can write a public payload with a key of their own */
-					ui_print(stderr, "{yel}Signature consistent{/} with the key inside "
-					    "the image (%s), {b}author NOT verified{/}: that key proves "
-					    "nothing about who signed. Use --verify <pub file>\n", fp);
-				else
-					ui_print(stderr, "{grn}Signature valid{/} - signed by key %s "
-					    "{dim}(embedded key; use --verify <pub file> to pin the signer){/}\n", fp);
-			} else if (verify_path != NULL) {
-				ui_err("no signature found in the message\n");
-				exit(3);
-			}
-			if (signed_)
-				datalen = (int)si.msglen;
-		}
+		check_trailer(data, &datalen, verify_path, public_ok);
 		if (outpath != NULL)
 			fout = open_output(outpath);
 		fwrite(data, datalen, sizeof(u_char), fout);

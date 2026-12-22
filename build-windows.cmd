@@ -57,7 +57,7 @@ if not defined VER (
 )
 > build\version.h echo #define VERSION "%VER%"
 
-set "SRC=src\larpguess.c src\crypto\arc.c src\stego\golay.c src\stego\iterator.c src\crypto\md5.c src\carriers\pnm.c src\carriers\png.c src\carriers\jpg.c src\util\ui.c src\util\compat.c src\crypto\ed25519.c src\crypto\sig.c"
+set "SRC=src\larpguess.c src\crypto\arc.c src\stego\golay.c src\stego\iterator.c src\crypto\md5.c src\carriers\pnm.c src\carriers\png.c src\carriers\jpg.c src\carriers\blob.c src\util\ui.c src\util\compat.c src\crypto\ed25519.c src\crypto\sig.c src\crypto\larp.c"
 set "JPEG=%JD%\jcapimin.c %JD%\jcapistd.c %JD%\jccoefct.c %JD%\jccolor.c %JD%\jcdctmgr.c %JD%\jchuff.c %JD%\jcinit.c %JD%\jcmainct.c %JD%\jcmarker.c %JD%\jcmaster.c %JD%\jcomapi.c %JD%\jcparam.c %JD%\jcphuff.c %JD%\jcprepct.c %JD%\jcsample.c %JD%\jctrans.c"
 set "JPEG=%JPEG% %JD%\jdapimin.c %JD%\jdapistd.c %JD%\jdatadst.c %JD%\jdatasrc.c %JD%\jdcoefct.c %JD%\jdcolor.c %JD%\jddctmgr.c %JD%\jdhuff.c %JD%\jdinput.c %JD%\jdmainct.c %JD%\jdmarker.c %JD%\jdmaster.c %JD%\jdmerge.c %JD%\jdphuff.c %JD%\jdpostct.c %JD%\jdsample.c %JD%\jdtrans.c"
 set "JPEG=%JPEG% %JD%\jerror.c %JD%\jfdctflt.c %JD%\jfdctfst.c %JD%\jfdctint.c %JD%\jidctflt.c %JD%\jidctfst.c %JD%\jidctint.c %JD%\jidctred.c %JD%\jmemmgr.c %JD%\jmemnobs.c %JD%\jquant1.c %JD%\jquant2.c %JD%\jutils.c"

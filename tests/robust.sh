@@ -25,6 +25,16 @@ echo "== the version matches version.txt"
 v=$(tr -d '\r\n' < ../version.txt)
 $L --version | grep -qF "LarpGuess $v " || fail "--version is not $v (rebuild)"
 
+echo "== --larponly"
+for img in test.png test.jpg test.ppm; do
+	ext=${img##*.}
+	$L --larponly -k right -d message.txt $img rob-lo.$ext >/dev/null 2>&1 || fail "$img: larponly hide"
+	$L -k right -r rob-lo.$ext rob-lo.out >/dev/null 2>&1 && cmp -s message.txt rob-lo.out || fail "$img: larponly read"
+	refused $L --larponly -k wrong -r rob-lo.$ext rob-no || fail "$img: larponly wrong key"
+	[ ! -e rob-no ] || fail "output written on failure"
+done
+refused $L --larponly --public -d message.txt test.png rob-o.png || fail "--larponly --public accepted"
+
 echo "== the message comes back byte for byte, whatever the passphrase"
 for img in test.png test.jpg test.ppm test-gray.png; do
 	ext=${img##*.}

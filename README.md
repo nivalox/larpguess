@@ -495,6 +495,7 @@ Capital-letter options configure the second message.
 | | `--sign <key file>` | Sign the hidden message with a secret key (Ed25519) |
 | | `--verify <pub file>` | When reading: only accept a valid signature by this key; with no `-k`, public payloads are read without a passphrase |
 | | `--public` | Hide the message as plain text that needs no passphrase (excludes `-k`/`-K`/`-D`); with `-r`, read only public payloads |
+| | `--larponly` | Hide in a format only LarpGuess reads; OutGuess cannot extract it. `-r` detects it. Excludes `--public`/`-D`/`-K`; adds 48 bytes |
 | | `keygen <name>` / `selftest` | Make `<name>.key` + `<name>.pub`; run the built-in crypto known-answer tests |
 | `-M` | `--menu` | Interactive menu |
 | | `--color[=auto\|always\|never]`, `--no-color` | Color control |
@@ -700,3 +701,18 @@ commercial.
 
 Currently, source code is maintained by volunteers. Newer versions are
 available at https://github.com/resurrecting-open-source-projects/outguess
+
+## Text, audio and video covers
+
+```sh
+larpguess hide -k pass "meet at 9" notes.txt out.txt
+larpguess hide -k pass secret.bin song.mp3 out.mp3     # also m4a, mp4, m4v, mov
+larpguess read -k pass out.mp3
+```
+
+`--public`, `--sign`, `--signature` and `--verify` work too. Payloads are limited to 65535 bytes.
+
+These hide data from normal viewing and playback, not from someone inspecting the file:
+`txt` uses invisible Unicode characters (a hex view shows them, and some apps strip them);
+`mp3`/`mp4`/`m4a` keep the data in a tag or box that players skip, and re-encoding removes it.
+`-D`, `-e`, `-m` and `scan` are for image covers only.

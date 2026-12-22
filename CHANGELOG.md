@@ -1,5 +1,25 @@
 # Update log
 
+## 0.6.5 - 2026-12-22
+
+### New features
+
+- `hide` and `read` now take `.txt`, `.md`, `.mp3`, `.m4a`, `.mp4`, `.m4v` and
+  `.mov` covers. `--public`, `--sign` and `--verify` work on them.
+- Text files carry the data as zero-width characters. Audio and video files
+  carry it in a tag or box that players skip.
+- `--larponly`: a format only LarpGuess reads, with its own bit placement,
+  SHA-512 based encryption and a tamper check. Adds 48 bytes per message.
+  Text, audio and video covers always use it unless `--public` is given.
+- New round-trip tests in `tests/blob.sh`.
+
+### Known limits
+
+- Data in text, audio and video files can be found by inspecting the file.
+  Re-encoding, re-tagging or stripping invisible characters removes it.
+- Payloads are limited to 65535 bytes, including overhead.
+- `scan`, `-D`, `-e` and `-m` work on images only.
+
 ## 0.6 - 2026-12-21
 
 **Check your old images.** Builds before 0.6 could silently cut off the end of a

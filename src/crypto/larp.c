@@ -1,0 +1,127 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "larp.h"
+#include "ed25519.h"		/* lg_sha512 */
+#include "sig.h"		/* LGS_MAXTOTAL */
+#include "compat.h"		/* lg_random */
+
+#define LGO_DOMAIN	"larpguess-only-v1"
+#define LGO_ROUNDS	100000
+
+/* out = SHA-512(a || b) */
+static void
+hash2(unsigned char out[64], const void *a, size_t alen, const void *b,
+    size_t blen)
+{
+	unsigned char *buf = malloc(alen + blen);
+
+	if (buf == NULL) {
+		perror("malloc");
+		exit(1);
+	}
+	memcpy(buf, a, alen);
+	memcpy(buf + alen, b, blen);
+	lg_sha512(out, buf, alen + blen);
+	free(buf);
+}
+
+void
+lgo_derive(const char *pass, lgo_keys *k)
+{
+	unsigned char master[64], h[64];
+	int i;
+
+	hash2(master, LGO_DOMAIN, sizeof(LGO_DOMAIN), pass, strlen(pass));
+	for (i = 1; i < LGO_ROUNDS; i++)
+		hash2(master, master, sizeof(master), pass, strlen(pass));
+
+	hash2(h, master, sizeof(master), "place", 5);
+	for (i = 0; i < 32; i++)
+		snprintf(k->place + 2 * i, 3, "%02x", h[i]);
+	hash2(k->enc, master, sizeof(master), "enc", 3);
+	hash2(k->mac, master, sizeof(master), "mac", 3);
+}
+
+/* HMAC-SHA512 */
+static void
+hmac(unsigned char out[64], const unsigned char key[64],
+    const unsigned char *m, size_t len)
+{
+	unsigned char ipad[128], opad[128], inner[64];
+	int i;
+
+	for (i = 0; i < 128; i++) {
+		ipad[i] = (i < 64 ? key[i] : 0) ^ 0x36;
+		opad[i] = (i < 64 ? key[i] : 0) ^ 0x5c;
+	}
+	hash2(inner, ipad, sizeof(ipad), m, len);
+	hash2(out, opad, sizeof(opad), inner, sizeof(inner));
+}
+
+static void
+crypt_stream(const lgo_keys *k, const unsigned char *salt,
+    unsigned char *p, size_t len)
+{
+	unsigned char in[LGO_SALTLEN + 4], block[64];
+	size_t i;
+
+	memcpy(in, salt, LGO_SALTLEN);
+	for (i = 0; i < len; i++) {
+		if (i % 64 == 0) {
+			size_t n = i / 64;
+			int j;
+
+			for (j = 0; j < 4; j++)
+				in[LGO_SALTLEN + j] = (n >> (8 * j)) & 0xff;
+			hash2(block, k->enc, sizeof(k->enc), in, sizeof(in));
+		}
+		p[i] ^= block[i % 64];
+	}
+}
+
+unsigned char *
+lgo_seal(const lgo_keys *k, const unsigned char *msg, size_t len,
+    size_t *outlen, const char **err)
+{
+	unsigned char *out, tag[64];
+
+	if (len > LGS_MAXTOTAL - LGO_OVERHEAD) {
+		*err = "message too large for --larponly";
+		return NULL;
+	}
+	out = malloc(len + LGO_OVERHEAD);
+	if (out == NULL || lg_random(out, LGO_SALTLEN) != 0) {
+		free(out);
+		*err = "out of memory, or no random numbers available";
+		return NULL;
+	}
+	memcpy(out + LGO_SALTLEN, msg, len);
+	crypt_stream(k, out, out + LGO_SALTLEN, len);
+	hmac(tag, k->mac, out, LGO_SALTLEN + len);
+	memcpy(out + LGO_SALTLEN + len, tag, LGO_TAGLEN);
+	*outlen = len + LGO_OVERHEAD;
+	return out;
+}
+
+int
+lgo_open(const lgo_keys *k, unsigned char *data, size_t len, size_t *msglen)
+{
+	unsigned char tag[64], diff = 0;
+	size_t n;
+	int i;
+
+	if (len < LGO_OVERHEAD)
+		return -1;
+	n = len - LGO_OVERHEAD;
+	hmac(tag, k->mac, data, LGO_SALTLEN + n);
+	for (i = 0; i < LGO_TAGLEN; i++)
+		diff |= tag[i] ^ data[LGO_SALTLEN + n + i];
+	if (diff)
+		return -1;
+	crypt_stream(k, data, data + LGO_SALTLEN, n);
+	memmove(data, data + LGO_SALTLEN, n);
+	*msglen = n;
+	return 0;
+}
