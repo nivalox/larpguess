@@ -128,3 +128,5 @@ The official icon is `assets/icon.png` (copied to `website/assets/img/`). Brand 
 Image handlers are also picked by file content (`sniff_handler` in `larpguess.c`). When a format is added, update the README formats table and `website/`.
 
 Aliases: command words live in `parse_verb` (short forms h r s m v hp kg st). `larp` is a symlink made by the hooks in `src/Makefile.am` (a copy on Windows).
+
+Releases: the `windows` workflow builds `windows/installer.iss` (Inno Setup) and uploads the `larpguess-windows-release` artifact, kept 14 days.
