@@ -16,8 +16,9 @@ and an interactive menu. Written in C, built with GNU autotools.
 ./setup.sh -n -c          # build only + run tests (no install prompt)
 ./setup.sh -y -p DIR      # unattended install to DIR
 ./setup.sh uninstall      # remove what setup.sh installed
-make check                # runs tests/*.sh (jpg, png, pnm, ppm round-trips, sign.sh, seek_script)
+make check                # runs the TESTS list in tests/Makefile.am (image round-trips, aliases, sign, public, robust, blob, seek_script)
 src/larpguess --help
+src/larpguess keygen <name> | selftest | menu
 src/larpguess hide|read|scan ...   # command words handled in main() (parse_verb); classic -d/-r still work
 ```
 
@@ -61,6 +62,8 @@ still works.
 | `src/tools/seek_script` | Shell helper installed as `seek_script` |
 | `setup.sh` | Build/test/install helper (see above) |
 | `src/jpeg-6b-steg/` | Vendored, patched IJG libjpeg 6b |
+| `website/` | Static site, see Website below |
+| `assets/` | Official icon |
 | `man/` | Man pages (`create-man.sh` regenerates them from the `.txt` sources) |
 
 ## Conventions and gotchas
@@ -121,3 +124,5 @@ Deploy on Vercel from the repository root (`vercel.json` serves `website/`), or 
 When commands or options change, update the website pages too. Links to files on GitHub use the `master` branch. Keep `LICENSE.outguess` and the original copyright notices.
 
 The official icon is `assets/icon.png` (copied to `website/assets/img/`). Brand colors: blue #1a4c9c, cream #f6e8da, black #1d1d1b. An ASCII version is in `ui_banner()` in `src/util/ui.c`.
+
+Image handlers are also picked by file content (`sniff_handler` in `larpguess.c`). When a format is added, update the README formats table and `website/`.

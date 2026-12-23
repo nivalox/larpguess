@@ -312,9 +312,14 @@ All the usual options (`-k`, `-e`, `-p`, ...) go anywhere after the command word
 
 | Extension | Format | Notes |
 | --- | --- | --- |
-| `.jpg` | JPEG | Statistics-preserving; re-compressed on write (see quality below). Note: `.jpeg` is **not** recognised, rename it to `.jpg`. |
+| `.jpg`, `.jpeg` | JPEG | Statistics-preserving; re-compressed on write (see quality below). |
 | `.ppm`, `.pnm` | Portable Pixel Map / Any Map | 8-bit (max value 255), binary. Bigger files, simplest format. |
 | `.png` | PNG | Lossless, so the least significant bit of every colour sample is used, as with PPM. Grayscale, RGB, palette, 1/2/4/8 bits, interlaced or not. 16-bit PNGs are refused. Palette images come out as RGB, low bit depths as 8-bit. The alpha channel is never touched. Gamma, colour profile and DPI chunks are kept; text, timestamps and other metadata are dropped, and the output is a plain non-interlaced 8-bit PNG (it can be larger than the input, because the built-in encoder is simple). |
+| `.txt`, `.md` | Text | Invisible Unicode characters spread over spaces and line breaks. |
+| `.mp3` | MP3 audio | An APEv2 item that players skip. |
+| `.m4a`, `.mp4`, `.m4v`, `.mov` | MP4 family | A `free` box that players skip. |
+
+Extensions are not case sensitive. An existing image with another name is recognised by its content, but an output image needs a listed extension. Text, audio and video covers take payloads up to 65535 bytes (see [details](#text-audio-and-video-covers)). The capacity notes below apply to images.
 
 With no file names LarpGuess works as a filter on PPM data (stdin to stdout).
 
@@ -490,6 +495,7 @@ Capital-letter options configure the second message.
 | `-i <n>` / `-I <n>` | `--iterations` / `--iterations2` | Upper limit (max 65535) for the search for a good seed |
 | `-x <n>` | `--derive` | Number of derived keys to try for the second message |
 | `-p <param>` | `--param` | Parameter for the output handler (JPEG quality 75-100) |
+| `-f` | `--fourier` | Fourier transform the modified image |
 | `-m` | `--mark` | Mark pixels that were modified (to visualise changes) |
 | `-t` | `--stats` | Print statistics on redundant bit usage; repeat for more detail |
 | `-F[+-]` | `--no-foil` | Statistical steganalysis foiling; on by default, `-F-` / `--no-foil` turns it off |
@@ -726,7 +732,7 @@ output name is given. Quotes are still needed for repeated spaces and shell char
 ## Text, audio and video covers
 
 ```sh
-larpguess hide -k pass "meet at 9" notes.txt out.txt
+larpguess hide -k pass "meet at 9" notes.txt out.txt   # .md works too
 larpguess hide -k pass secret.bin song.mp3 out.mp3     # also m4a, mp4, m4v, mov
 larpguess read -k pass out.mp3
 ```
@@ -734,8 +740,8 @@ larpguess read -k pass out.mp3
 `--public`, `--sign`, `--signature` and `--verify` work too. Payloads are limited to 65535 bytes.
 
 These hide data from normal viewing and playback, not from someone inspecting the file:
-`txt` uses invisible Unicode characters (a hex view shows them, and some apps strip them);
-`mp3`/`mp4`/`m4a` keep the data in a tag or box that players skip, and re-encoding removes it.
+`txt`/`md` use invisible Unicode characters (a hex view shows them, and some apps strip them);
+the audio and video formats keep the data in a tag or box that players skip, and re-encoding removes it.
 `-D`, `-e`, `-m` and `scan` are for image covers only.
 
 Without `--public`, these formats always use `--larponly` sealing, so OutGuess
