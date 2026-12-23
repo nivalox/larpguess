@@ -781,3 +781,5 @@ the audio and video formats keep the data in a tag or box that players skip, and
 Without `--public`, these formats always use `--larponly` sealing, so OutGuess
 cannot read them. With a passphrase, `read` refuses public
 payloads unless you add `--public`.
+
+peak.
