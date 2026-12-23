@@ -6,7 +6,7 @@ Guidance for Claude (and other AI assistants) working in this repository.
 
 LarpGuess is a fork of [OutGuess](https://github.com/resurrecting-open-source-projects/outguess) 0.4,
 a universal steganography tool (PPM/PNM/PNG/JPEG, txt/md, mp3 and mp4-family carriers). It keeps OutGuess' embedding
-format and license, and adds C23 / modern-toolchain fixes, colored output, long options
+format, and adds C23 / modern-toolchain fixes, colored output, long options
 and an interactive menu. Written in C, built with GNU autotools.
 
 ## Build, test, run
@@ -19,7 +19,7 @@ and an interactive menu. Written in C, built with GNU autotools.
 make check                # runs the TESTS list in tests/Makefile.am (image round-trips, aliases, sign, public, robust, blob, seek_script)
 src/larpguess --help
 src/larpguess keygen <name> | selftest | menu
-src/larpguess hide|read|scan ...   # command words handled in main() (parse_verb); classic -d/-r still work
+src/larpguess hide|read|scan ...   # command words handled in main() (parse_verb); short forms h r s m v hp kg st; classic -d/-r still work
 ```
 
 `setup.sh` replaced `autogen.sh`. It re-execs itself under bash when started with `sh`, so
@@ -30,7 +30,7 @@ still works.
 - Coefficient arrays (`bitmap.data`, `bitmap.detect`) are `signed char` on purpose: plain `char` is unsigned on
   aarch64 Linux/Android. Check portability on x86 with
   `CFLAGS='-O0 -g -funsigned-char -fsanitize=address,undefined' ./setup.sh -n -c`.
-- Needs: a C compiler, `make`, `autoconf`, `automake`. CI (`.github/workflows/full-check.yml`)
+- Needs: a C compiler, `make`, `autoconf`, `automake`. CI (`.github/workflows/full-check.yml`; `build.yml` covers Windows and release files)
   does build via `setup.sh`, `make clean`, rebuild, install/uninstall, `make check`.
 - `configure` copies `src/jpeg-6b-steg/jconfig.cfg` to `jconfig.h` (git-ignored, generated).
 - The bundled libjpeg is built through `src/Makefile.am` (`makefile.ansi`) with the
@@ -61,6 +61,10 @@ still works.
 | `src/tools/histogram.c` | `larpguess-histogram` helper |
 | `src/tools/seek_script` | Shell helper installed as `seek_script` |
 | `setup.sh` | Build/test/install helper (see above) |
+| `scripts/package.sh`, `scripts/install.sh` | Precompiled Linux/Termux tarballs and their installer |
+| `windows/installer.iss` | Inno Setup installer (per user, adds `larp` and PATH) |
+| `.github/workflows/build.yml` | Windows tests and release packages, kept 14 days |
+| `vercel.json` | Serves `website/` |
 | `src/jpeg-6b-steg/` | Vendored, patched IJG libjpeg 6b |
 | `website/` | Static site, see Website below |
 | `assets/` | Official icon |
@@ -69,7 +73,13 @@ still works.
 ## Conventions and gotchas
 
 - The version is set only in `version.txt`; add a `CHANGELOG.md` entry with each bump.
-- New source files go in both `src/Makefile.am` and `build-windows.cmd`.
+- New source files go in `src/Makefile.am`, `build-windows.cmd` and `scripts/package.sh`.
+  `package.sh` reads the libjpeg file list from `build-windows.cmd`.
+- Command words are in `parse_verb`. `larp` is made by the hooks in `src/Makefile.am`,
+  `scripts/install.sh`, and as a copy by the Windows build and installer.
+- `--lo` is an alias of `--larponly`.
+- `blob_run` prints status to stderr, because stdout may carry the message.
+- Image handlers are also picked by content (`sniff_handler`).
 - `join_name` rejoins unquoted names with spaces for `hide`/`read`; it must never
   guess when the first word is itself a file.
 - Text/audio/video covers use `--larponly` unless `--public`. Changing `larp.c` or
@@ -105,30 +115,17 @@ still works.
 - `ui_print` style tags (`{grn}`, `{/}`, ...) are dropped when output is not a color
   terminal, so plain output stays byte-identical for scripts. Don't break that.
 - Style: tabs, K&R-ish BSD layout (return type on its own line), matching existing files.
-- Licensing: BSD-style with the original Niels Provos advertising clause; Golay code has
+- Licensing: `LICENSE` (BSD 2-Clause) covers new work; inherited code keeps
+  `LICENSE.outguess`, with the Niels Provos advertising clause; Golay code has
   its own terms in `docs/LICENSE.golay`. Keep copyright headers intact.
 
-## Website
+## Website and branding
 
-A static site (features, install and usage guides) lives in `website/`. It has no build step.
+Static, no build step: `website/{index,install,usage}.html`, `assets/css/` (base,
+layout, components, loader), `assets/js/` (loader, copy, reveal, demo).
 
-```
-website/
-  index.html  install.html  usage.html
-  assets/css/  base, layout, components, loader
-  assets/js/   loader, copy, reveal, demo
-```
-
-Deploy on Vercel from the repository root (`vercel.json` serves `website/`), or preview with `python3 -m http.server -d website`.
-
-When commands or options change, update the website pages too. Links to files on GitHub use the `master` branch. Keep `LICENSE.outguess` and the original copyright notices.
-
-The official icon is `assets/icon.png` (copied to `website/assets/img/`). Brand colors: blue #1a4c9c, cream #f6e8da, black #1d1d1b. An ASCII version is in `ui_banner()` in `src/util/ui.c`.
-
-Image handlers are also picked by file content (`sniff_handler` in `larpguess.c`). When a format is added, update the README formats table and `website/`.
-
-Aliases: command words live in `parse_verb` (short forms h r s m v hp kg st). `larp` is a symlink made by the hooks in `src/Makefile.am` (a copy on Windows).
-
-Releases: the `build` workflow builds Linux and Termux tarballs (`scripts/package.sh`, keep its source list current) and `windows/installer.iss` (Inno Setup) and uploads the `larpguess-windows-release` artifact, kept 14 days.
-
-`--lo` is an alias of `--larponly`. `blob_run` prints its status lines to stderr so stdout stays clean.
+- When commands, options or formats change, update the website and README too.
+- Links to files on GitHub use the `master` branch.
+- The official icon is `assets/icon.png`, copied to `website/assets/img/`.
+  Colors: blue #1a4c9c, cream #f6e8da, black #1d1d1b. The ASCII version is in
+  `ui_banner()` in `src/util/ui.c`.
