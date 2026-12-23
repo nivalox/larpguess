@@ -119,3 +119,5 @@ website/
 Deploy on Vercel from the repository root (`vercel.json` serves `website/`), or preview with `python3 -m http.server -d website`.
 
 When commands or options change, update the website pages too. Links to files on GitHub use the `master` branch. Keep `LICENSE.outguess` and the original copyright notices.
+
+The official icon is `assets/icon.png` (copied to `website/assets/img/`). Brand colors: blue #1a4c9c, cream #f6e8da, black #1d1d1b. An ASCII version is in `ui_banner()` in `src/util/ui.c`.

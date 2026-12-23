@@ -1,5 +1,7 @@
 # LarpGuess
 
+<p align="center"><img src="assets/icon.png" alt="LarpGuess icon" width="180"></p>
+
 #### larpguess - universal steganographic tool
 
 > LarpGuess is a fork of [OutGuess](https://github.com/resurrecting-open-source-projects/outguess)

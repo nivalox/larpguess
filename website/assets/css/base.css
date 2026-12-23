@@ -1,3 +1,3 @@
 @view-transition{navigation:auto}
-:root{--bg:#14213d;--panel:#1d2d50;--ink:#eef1f8;--dim:#aab6d3;--hi:#ffc857;color-scheme:dark}
+:root{--bg:#102f63;--panel:#1a4c9c;--ink:#f6e8da;--dim:#cfd8ee;--hi:#f6e8da;color-scheme:dark}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Bricolage Grotesque",system-ui,sans-serif}
