@@ -456,7 +456,7 @@ sudo_cmd=$(priv_cmd "$prefix/bin" "$prefix/share/man/man1") || die "$prefix is n
 run_logged "Installing to $prefix" generic $sudo_cmd make install prefix="$prefix"
 echo "$prefix" >"$PREFIX_FILE"
 bindir="$prefix/bin"
-ok "install successful: $bindir/larpguess, larpguess-histogram, seek_script"
+ok "install successful: $bindir/larpguess (short: larp), larpguess-histogram, seek_script"
 
 # PATH handling
 case ":$PATH:" in

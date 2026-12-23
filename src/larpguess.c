@@ -1032,6 +1032,11 @@ parse_verb(const char *w)
 		{ "menu", VERB_MENU },
 		{ "keygen", VERB_KEYGEN },
 		{ "selftest", VERB_SELFTEST },
+		/* short forms */
+		{ "h", VERB_HIDE },     { "r", VERB_READ },
+		{ "s", VERB_SCAN },     { "m", VERB_MENU },
+		{ "v", VERB_VERSION },  { "hp", VERB_HELP },
+		{ "kg", VERB_KEYGEN },  { "st", VERB_SELFTEST },
 	};
 	size_t i;
 
@@ -1285,6 +1290,9 @@ print_help(FILE *f, const char *progname)
 	help_opt(f, "scan <image>...", "look for a hidden message (uses -k key)");
 	help_opt(f, "", "also: embed/write, extract/reveal/show, check/detect");
 	help_opt(f, "menu | help | version", "same as -M | -h | -V");
+	help_opt(f, "h r s m v hp kg st",
+	    "short: hide read scan menu version help keygen selftest");
+	help_opt(f, "larp", "short name for larpguess (after install)");
 
 	ui_print(f, "\n{b}{yel}COVERS{/}\n");
 	help_opt(f, "jpg png ppm pnm", "hidden in the image data");

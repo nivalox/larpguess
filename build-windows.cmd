@@ -95,5 +95,6 @@ exit /b 1
 :done
 echo.
 echo OK: build\larpguess.exe
+copy /y build\larpguess.exe build\larp.exe >nul
 build\larpguess.exe --version
 exit /b 0

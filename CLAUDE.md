@@ -126,3 +126,5 @@ When commands or options change, update the website pages too. Links to files on
 The official icon is `assets/icon.png` (copied to `website/assets/img/`). Brand colors: blue #1a4c9c, cream #f6e8da, black #1d1d1b. An ASCII version is in `ui_banner()` in `src/util/ui.c`.
 
 Image handlers are also picked by file content (`sniff_handler` in `larpguess.c`). When a format is added, update the README formats table and `website/`.
+
+Aliases: command words live in `parse_verb` (short forms h r s m v hp kg st). `larp` is a symlink made by the hooks in `src/Makefile.am` (a copy on Windows).

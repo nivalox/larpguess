@@ -55,3 +55,10 @@ CLEANFILES = */*.o jpeg-6b-steg/*.o jpeg-6b-steg/libjpeg.a
 distclean-local:
 	rm -f  jpeg-6b-steg/config.log jpeg-6b-steg/config.status \
                jpeg-6b-steg/jconfig.h
+
+# "larp" is a short name for larpguess
+install-exec-hook:
+	cd "$(DESTDIR)$(bindir)" && rm -f larp$(EXEEXT) && $(LN_S) larpguess$(EXEEXT) larp$(EXEEXT)
+
+uninstall-hook:
+	rm -f "$(DESTDIR)$(bindir)/larp$(EXEEXT)"

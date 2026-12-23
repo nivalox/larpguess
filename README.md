@@ -510,6 +510,25 @@ Capital-letter options configure the second message.
 | `-V` | `--version` | Print version |
 | `-h` | `--help` | Print help |
 
+### Command aliases
+
+| Command | Short | Also | Does |
+| --- | --- | --- | --- |
+| `larpguess` | `larp` | | The program itself (installed builds) |
+| `hide` | `h` | `embed`, `write`, `encode` | Hide a message |
+| `read` | `r` | `extract`, `reveal`, `decode`, `show` | Read a message |
+| `scan` | `s` | `check`, `probe`, `detect` | Look for hidden messages |
+| `menu` | `m` | | Interactive menu |
+| `help` | `hp` | | Help |
+| `version` | `v` | | Version |
+| `keygen` | `kg` | | Make a signing key pair |
+| `selftest` | `st` | | Crypto self test |
+
+```sh
+larp h -k pass "meet at 9" cover.jpg out.jpg
+larp r -k pass out.jpg
+```
+
 Environment: `LARPGUESS_KEY` (passphrase), `NO_COLOR` (disable colors).
 `man larpguess` has the same information in man-page form.
 

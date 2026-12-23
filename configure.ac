@@ -11,6 +11,7 @@ AM_INIT_AUTOMAKE([foreign no-dependencies subdir-objects])
 
 # Checks for programs.
 AC_PROG_CC
+AC_PROG_LN_S
 AC_PROG_CPP
 AC_PROG_INSTALL
 AC_PROG_MAKE_SET

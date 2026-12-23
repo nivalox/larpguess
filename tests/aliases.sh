@@ -34,5 +34,11 @@ $L scan -k "other-key" alias-text.jpg >/dev/null 2>&1 && fail "scan found messag
 # classic options still work, with a .jpeg input
 $L -e -k "alias-key" -d alias-msg.txt alias-cover.jpeg alias-classic.jpg 2>/dev/null || fail "classic embed"
 
+# short command words
+$L h -k "alias-key" "short form" alias-cover.jpeg alias-short.jpg || fail "h"
+$L r -k "alias-key" alias-short.jpg 2>/dev/null | grep "short form" >/dev/null || fail "r"
+$L s -k "alias-key" alias-short.jpg 2>&1 | grep FOUND >/dev/null || fail "s"
+$L v >/dev/null 2>&1 || fail "v"
+
 rm -f alias-*
 exit 0
