@@ -230,7 +230,7 @@ switched on automatically; `*.jpg` wildcards are expanded by the program).
 Notes: the interactive menu, `scan`, passphrase prompts and the stdin/stdout
 filter mode behave as on Unix; file names with non-ASCII characters depend on
 the console code page; `seek_script` and `larpguess-histogram` are not built.
-The GitHub workflow `.github/workflows/windows.yml` builds and tests both the
+The GitHub workflow `.github/workflows/build.yml` builds and tests both the
 MSVC and MinGW variants on every push.
 
 ### Manual build
@@ -739,6 +739,17 @@ New work is under the [BSD 2-Clause License](https://github.com/nivalox/larpgues
 ### Windows installer
 
 Download `LarpGuess-Setup-<version>.exe` from Releases and run it. It installs for your user without admin rights and adds `larpguess` and `larp` to PATH.
+
+### Precompiled Linux and Termux
+
+Download the file for your system from [Releases](https://github.com/nivalox/larpguess/releases): `linux-x86_64`, `linux-aarch64` (ARM) or `termux-aarch64` (most Android phones). Then run:
+
+```sh
+tar -xzf larpguess-*.tar.gz
+cd larpguess-*/
+./install.sh
+larp v
+```
 
 ## File names with spaces
 

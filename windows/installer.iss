@@ -1,5 +1,5 @@
 ; Per-user installer for LarpGuess (no admin rights needed).
-; Built by .github/workflows/windows.yml: ISCC /DAppVersion=x.y.z windows\installer.iss
+; Built by .github/workflows/build.yml: ISCC /DAppVersion=x.y.z windows\installer.iss
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif

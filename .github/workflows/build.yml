@@ -1,5 +1,6 @@
-name: windows
+name: build
 
+# Tests every platform and packages release files (kept 14 days).
 # Native Windows builds: no Cygwin, no WSL. Each job runs the same
 # build-windows.cmd a user would run, then windows\run-tests.cmd.
 on: [push, pull_request, workflow_dispatch]
@@ -47,3 +48,38 @@ jobs:
       run: cmd //c "build-windows.cmd gcc"
     - name: test
       run: cmd //c "windows\\run-tests.cmd"
+
+  linux:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: linux-x86_64 }
+          - { os: ubuntu-24.04-arm, platform: linux-aarch64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@v4
+    - name: package
+      run: LDFLAGS=-static sh scripts/package.sh ${{ matrix.platform }}
+    - name: smoke test
+      run: dist/larpguess-*-${{ matrix.platform }}/larpguess selftest
+    - uses: actions/upload-artifact@v4
+      with:
+        name: larpguess-${{ matrix.platform }}-release
+        path: dist/*.tar.gz
+        retention-days: 14
+        if-no-files-found: error
+
+  termux:
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v4
+    - name: package
+      run: |
+        export CC="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+        sh scripts/package.sh termux-aarch64
+    - uses: actions/upload-artifact@v4
+      with:
+        name: larpguess-termux-aarch64-release
+        path: dist/*.tar.gz
+        retention-days: 14
+        if-no-files-found: error
