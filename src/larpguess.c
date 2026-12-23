@@ -993,6 +993,7 @@ static const struct option longopts[] = {
 	{ "keygen",     required_argument, NULL, OPT_KEYGEN },
 	{ "public",     no_argument,       NULL, OPT_PUBLIC },
 	{ "larponly",   no_argument,       NULL, OPT_LARPONLY },
+	{ "lo",         no_argument,       NULL, OPT_LARPONLY },
 	{ "fourier",    no_argument,       NULL, 'f' },
 	{ NULL, 0, NULL, 0 }
 };
@@ -1308,7 +1309,7 @@ print_help(FILE *f, const char *progname)
 	help_opt(f, "-k, --key <key>", "passphrase (or set $LARPGUESS_KEY)");
 	help_opt(f, "-K, --key2 <key>", "passphrase for the 2nd dataset");
 	help_opt(f, "-D, --data2 <file>", "2nd dataset (plausible deniability)");
-	help_opt(f, "--larponly", "format only LarpGuess reads (OutGuess can't)");
+	help_opt(f, "--larponly, --lo", "format only LarpGuess reads (OutGuess can't)");
 
 	ui_print(f, "\n{b}{yel}PUBLIC PAYLOADS{/} {dim}(plain text, no passphrase: anyone can read it){/}\n");
 	help_opt(f, "--public", "on hide: store the message as readable plain text");
@@ -1460,6 +1461,9 @@ blob_run(int type, char **argv, int argc, const char *datafile,
 	FILE *f = stdout;
 
 	mmap_file(argv[0], &file, &flen);
+	/* status goes to stderr: stdout may carry the file or message */
+	ui_print(stderr, "{cyn}Reading:{/} %s (%s cover, %d bytes)\n", argv[0],
+	    type == BLOB_TXT ? "text" : type == BLOB_MP4 ? "MP4" : "MP3", flen);
 	if (datafile != NULL) {
 		u_char *msg;
 
@@ -1470,6 +1474,10 @@ blob_run(int type, char **argv, int argc, const char *datafile,
 		}
 		out = blob_hide(type, file, (size_t)flen, msg, (size_t)mlen, &n,
 		    &err);
+		if (out != NULL)
+			ui_print(stderr, "{cyn}Embedded:{/} %d byte payload, "
+			    "output %lu bytes (%+ld)\n", mlen, (unsigned long)n,
+			    (long)n - (long)flen);
 		munmap_file(msg, mlen);
 	} else
 		out = blob_find(type, file, (size_t)flen, &n, &err);
@@ -1516,9 +1524,13 @@ blob_run(int type, char **argv, int argc, const char *datafile,
 		n = (size_t)mlen;
 	}
 
-	if (argc == 2)
+	if (datafile == NULL)
+		ui_print(stderr, "{cyn}Message:{/} %lu bytes\n",
+		    (unsigned long)n);
+	if (argc == 2) {
+		ui_print(stderr, "{cyn}Writing:{/} %s\n", argv[1]);
 		f = open_output(argv[1]);
-	else if (!lg_isatty(STDOUT_FILENO))
+	} else if (!lg_isatty(STDOUT_FILENO))
 		lg_set_binary(stdout);
 	fwrite(out, 1, n, f);
 	finish_output(f);

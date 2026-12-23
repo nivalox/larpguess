@@ -1,5 +1,19 @@
 # Update log
 
+## 0.6.7 - 2026-12-23
+
+- New short commands: `h`, `r`, `s`, `m`, `v`, `hp`, `kg` and `st`. Installed
+  builds also answer to `larp`.
+- `--lo` is now short for `--larponly`.
+- `hide` and `read` now show progress for text, audio and video files.
+- The interactive menu banner shows the new icon in ASCII.
+- Added a Windows installer and precompiled Linux and Termux downloads, all
+  built by the `build` workflow.
+- Added a website with features, install and usage guides.
+- New work is under the BSD 2-Clause License. The original OutGuess terms moved
+  to `LICENSE.outguess`.
+- Updated the README and project links.
+
 ## 0.6.6 - 2026-12-22
 
 - `hide` and `read` now accept an unquoted cover name with spaces.

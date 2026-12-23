@@ -130,3 +130,5 @@ Image handlers are also picked by file content (`sniff_handler` in `larpguess.c`
 Aliases: command words live in `parse_verb` (short forms h r s m v hp kg st). `larp` is a symlink made by the hooks in `src/Makefile.am` (a copy on Windows).
 
 Releases: the `build` workflow builds Linux and Termux tarballs (`scripts/package.sh`, keep its source list current) and `windows/installer.iss` (Inno Setup) and uploads the `larpguess-windows-release` artifact, kept 14 days.
+
+`--lo` is an alias of `--larponly`. `blob_run` prints its status lines to stderr so stdout stays clean.

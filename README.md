@@ -529,6 +529,8 @@ larp h -k pass "meet at 9" cover.jpg out.jpg
 larp r -k pass out.jpg
 ```
 
+`--lo` is short for `--larponly`.
+
 Environment: `LARPGUESS_KEY` (passphrase), `NO_COLOR` (disable colors).
 `man larpguess` has the same information in man-page form.
 
@@ -781,5 +783,3 @@ the audio and video formats keep the data in a tag or box that players skip, and
 Without `--public`, these formats always use `--larponly` sealing, so OutGuess
 cannot read them. With a passphrase, `read` refuses public
 payloads unless you add `--public`.
-
-peak.
