@@ -39,6 +39,7 @@ larp v
 `setup.sh` replaces the old `autogen.sh`. From the source directory:
 
 ```sh
+git clone https://github.com/nivalox/larpguess && cd larpguess
 ./setup.sh
 ```
 
