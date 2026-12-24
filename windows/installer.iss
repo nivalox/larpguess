@@ -25,6 +25,7 @@ Source: "..\LICENSE.outguess"; DestDir: "{app}"
 Source: "..\docs\LICENSE.golay"; DestDir: "{app}"
 Source: "..\src\jpeg-6b-steg\README"; DestDir: "{app}"; DestName: "README.libjpeg"
 Source: "..\README.md"; DestDir: "{app}"
+Source: "..\info\DOCUMENTATION.md"; DestDir: "{app}"
 
 [Icons]
 Name: "{autoprograms}\LarpGuess"; Filename: "{cmd}"; Parameters: "/k """"{app}\larpguess.exe"" menu"""

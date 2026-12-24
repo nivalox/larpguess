@@ -14,7 +14,7 @@ rem
 rem This file is under the same license as the rest of the project.
 
 setlocal EnableExtensions DisableDelayedExpansion
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 set "CC="
 set "DEBUG="

@@ -1,9 +1,9 @@
 /*
- * config.h for the native Windows build (build-windows.cmd).
+ * config.h for the native Windows build (windows\build-windows.cmd).
  *
  * Autoconf does not run on plain Windows, so this is the hand-written
  * equivalent of what configure would produce there. The version is read from
- * version.txt by build-windows.cmd.
+ * version.txt by windows\build-windows.cmd.
  *
  * This file is under the same license as the rest of the project.
  */
@@ -16,7 +16,7 @@
 /* no mmap on Windows: files are read with stdio */
 /* #undef HAVE_MMAP */
 
-/* VERSION comes from version.txt: build-windows.cmd writes build\version.h */
+/* VERSION comes from version.txt: windows\build-windows.cmd writes build\version.h */
 #include "version.h"
 
 #endif /* LARPGUESS_WINDOWS_CONFIG_H */

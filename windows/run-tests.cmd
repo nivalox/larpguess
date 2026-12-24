@@ -7,7 +7,7 @@ rem This file is under the same license as the rest of the project.
 setlocal EnableExtensions DisableDelayedExpansion
 set "L=%~dp0..\build\larpguess.exe"
 if not exist "%L%" (
-    echo build\larpguess.exe not found: run build-windows.cmd first
+    echo build\larpguess.exe not found: run windows\build-windows.cmd first
     exit /b 2
 )
 cd /d "%~dp0..\tests"

@@ -34,7 +34,7 @@ cd larpguess-*/
 larp v
 ```
 
-### Build with setup.sh
+### setup.sh (recommended)
 
 `setup.sh` replaces the old `autogen.sh`. From the source directory:
 
@@ -71,10 +71,10 @@ What it does, step by step:
    it offers to append an `export PATH=...` line to `~/.bashrc` or `~/.zshrc`
    (never without asking), and then verifies the installed command runs.
 
-Installed files: `larpguess`, `larp`, `larpguess-histogram`, `seek_script` (in
+Installed files: `larpguess`, `larpguess-histogram`, `seek_script` (in
 `<prefix>/bin`) and the man pages (in `<prefix>/share/man/man1`).
 
-#### setup.sh options
+### setup.sh options
 
 | Option | Meaning |
 | --- | --- |
@@ -109,8 +109,11 @@ git clone https://github.com/nivalox/larpguess && cd larpguess
 ./setup.sh
 ```
 
+The install goes to `$PREFIX/bin`, which is already on `PATH`, so `larpguess`
+works in new and existing sessions right away. This build has been used on
+`aarch64-unknown-linux-android`.
 
-### Build on Windows
+### Windows (native)
 
 No Cygwin, MSYS or WSL is needed to *run* LarpGuess; it builds with the plain
 Windows toolchains and has no dependencies (libjpeg is compiled in). From a
@@ -119,7 +122,7 @@ or `clang` is on `PATH` (for example `winget install MSYS2.MSYS2`, then the
 UCRT64 toolchain):
 
 ```bat
-build-windows.cmd            :: picks msvc, gcc or clang; or name one: build-windows.cmd gcc
+windows\build-windows.cmd            :: picks msvc, gcc or clang; or name one: windows\build-windows.cmd gcc
 windows\run-tests.cmd        :: smoke tests of build\larpguess.exe
 build\larpguess.exe hide -k pass secret.txt cover.png out.png
 ```
@@ -129,6 +132,8 @@ switched on automatically; `*.jpg` wildcards are expanded by the program).
 Notes: the interactive menu, `scan`, passphrase prompts and the stdin/stdout
 filter mode behave as on Unix; file names with non-ASCII characters depend on
 the console code page; `seek_script` and `larpguess-histogram` are not built.
+The GitHub workflow `.github/workflows/build.yml` builds and tests both the
+MSVC and MinGW variants on every push.
 
 ### Manual build
 
@@ -174,6 +179,8 @@ After installing, `larp` works in place of `larpguess`. From an uninstalled
 build, run `src/larpguess`.
 
 ## Usage
+
+Every command and option is described in [info/DOCUMENTATION.md](info/DOCUMENTATION.md).
 
 ### Commands
 
@@ -570,7 +577,7 @@ the repository root using `vercel.json`. Preview it with
 `python3 -m http.server -d website`.
 
 Source layout and coding rules are in [CLAUDE.md](CLAUDE.md). To contribute,
-see [CONTRIBUTING.md](CONTRIBUTING.md) and report bugs at
+see [CONTRIBUTING.md](info/CONTRIBUTING.md) and report bugs at
 https://github.com/nivalox/larpguess/issues
 
 ## Acknowledgments
@@ -603,19 +610,5 @@ original is at https://www.ijg.org/files/ and the changes are in `docs/`.
 
 ## License
 
-New work is under the [BSD 2-Clause License](https://github.com/nivalox/larpguess/blob/master/LICENSE). Code inherited from OutGuess keeps its [original terms](https://github.com/nivalox/larpguess/blob/master/LICENSE.outguess).
-
-### Windows installer
-
-Download `LarpGuess-Setup-<version>.exe` from Releases and run it. It installs for your user without admin rights and adds `larpguess` and `larp` to PATH.
-
-### Precompiled Linux and Termux
-
-Download the file for your system from [Releases](https://github.com/nivalox/larpguess/releases): `linux-x86_64`, `linux-aarch64` (ARM) or `termux-aarch64` (most Android phones). Then run:
-
-```sh
-tar -xzf larpguess-*.tar.gz
-cd larpguess-*/
-./install.sh
-larp v
-```
+New work is under the [BSD 2-Clause License](LICENSE). Code inherited from
+OutGuess keeps its [original terms](LICENSE.outguess).

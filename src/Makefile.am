@@ -59,6 +59,7 @@ distclean-local:
 # "larp" is a short name for larpguess
 install-exec-hook:
 	cd "$(DESTDIR)$(bindir)" && rm -f larp$(EXEEXT) && $(LN_S) larpguess$(EXEEXT) larp$(EXEEXT)
+	cd "$(DESTDIR)$(bindir)" && rm -f larp-histogram$(EXEEXT) larp-seek && $(LN_S) larpguess-histogram$(EXEEXT) larp-histogram$(EXEEXT) && $(LN_S) seek_script larp-seek
 
 uninstall-hook:
-	rm -f "$(DESTDIR)$(bindir)/larp$(EXEEXT)"
+	rm -f "$(DESTDIR)$(bindir)/larp$(EXEEXT)" "$(DESTDIR)$(bindir)/larp-histogram$(EXEEXT)" "$(DESTDIR)$(bindir)/larp-seek"

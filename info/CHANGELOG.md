@@ -1,5 +1,14 @@
 # Update log
 
+## 0.6.8 - 2026-12-23
+
+- Every long option now has a short form, such as `--pub`, `--vf` and `--nc`.
+- Added `larp-histogram` and `larp-seek` as helper aliases.
+- Added `info/DOCUMENTATION.md` with every command and option.
+- Moved the changelog and contributing guide to `info/`, and the Windows build
+  script to `windows/`.
+- Restored the full installation instructions, including the manual build.
+
 ## 0.6.7 - 2026-12-23
 
 - New short commands: `h`, `r`, `s`, `m`, `v`, `hp`, `kg` and `st`. Installed

@@ -53,7 +53,7 @@ still works.
 | `src/crypto/larp.c/.h` | `--larponly`: passphrase-derived placement key, encryption and HMAC-SHA512 tag; 48 bytes overhead |
 | `src/crypto/sig.c/.h`, `src/crypto/ed25519.c/.h` | hidden stamp + Ed25519 signature trailer appended to the message before embedding (`LGS1` magic at the end; absent unless --signature/--sign is used); self-contained SHA-512/Ed25519, verified against RFC 8032 by `larpguess selftest` and against Python `cryptography`. Also the `--public` frame (`LGP1` + payload + CRC-32): `lgs_pub_wrap/unwrap` |
 | `src/util/compat.c/.h` | all POSIX/Windows differences (`lg_*`); `windows.h` is only included here because it clashes with libjpeg's `boolean`/`INT32` |
-| `build-windows.cmd`, `windows/` | native Windows build and tests (no autotools); needs `LARP_NEED_GETOPT` only for MSVC |
+| `windows/build-windows.cmd`, `windows/` | native Windows build and tests (no autotools); needs `LARP_NEED_GETOPT` only for MSVC |
 | `src/stego/iterator.c/.h` | Seeded bit iterator that picks which bits to modify |
 | `src/crypto/arc.c/.h` | ARC4 keystream, key derivation via MD5 |
 | `src/stego/golay.c/.h` | Golay error-correcting code |
@@ -72,9 +72,9 @@ still works.
 
 ## Conventions and gotchas
 
-- The version is set only in `version.txt`; add a `CHANGELOG.md` entry with each bump.
-- New source files go in `src/Makefile.am`, `build-windows.cmd` and `scripts/package.sh`.
-  `package.sh` reads the libjpeg file list from `build-windows.cmd`.
+- The version is set only in `version.txt`; add a `info/CHANGELOG.md` entry with each bump.
+- New source files go in `src/Makefile.am`, `windows/build-windows.cmd` and `scripts/package.sh`.
+  `package.sh` reads the libjpeg file list from `windows/build-windows.cmd`.
 - Command words are in `parse_verb`. `larp` is made by the hooks in `src/Makefile.am`,
   `scripts/install.sh`, and as a copy by the Windows build and installer.
 - `--lo` is an alias of `--larponly`.
@@ -129,3 +129,12 @@ layout, components, loader), `assets/js/` (loader, copy, reveal, demo).
 - The official icon is `assets/icon.png`, copied to `website/assets/img/`.
   Colors: blue #1a4c9c, cream #f6e8da, black #1d1d1b. The ASCII version is in
   `ui_banner()` in `src/util/ui.c`.
+
+## Docs and layout
+
+- `info/` holds `DOCUMENTATION.md`, `CHANGELOG.md` and `CONTRIBUTING.md`. Update
+  `DOCUMENTATION.md` with any command or option change.
+- Every long option has a short long form in `longopts`. Helper aliases are
+  `larp-histogram` and `larp-seek`.
+- `configure.ac`, `Makefile.am`, `setup.sh`, `version.txt` and `vercel.json` stay
+  in the root, where autotools, users and Vercel expect them.

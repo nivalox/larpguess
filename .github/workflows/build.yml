@@ -2,7 +2,7 @@ name: build
 
 # Tests every platform and packages release files (kept 14 days).
 # Native Windows builds: no Cygwin, no WSL. Each job runs the same
-# build-windows.cmd a user would run, then windows\run-tests.cmd.
+# windows\build-windows.cmd a user would run, then windows\run-tests.cmd.
 on: [push, pull_request, workflow_dispatch]
 
 jobs:
@@ -13,7 +13,7 @@ jobs:
     - uses: ilammy/msvc-dev-cmd@v1
     - name: build
       shell: cmd
-      run: build-windows.cmd msvc
+      run: windows\build-windows.cmd msvc
     - name: test
       shell: cmd
       run: windows\run-tests.cmd
@@ -45,7 +45,7 @@ jobs:
         msystem: UCRT64
         install: mingw-w64-ucrt-x86_64-gcc
     - name: build
-      run: cmd //c "build-windows.cmd gcc"
+      run: cmd //c "windows\\build-windows.cmd gcc"
     - name: test
       run: cmd //c "windows\\run-tests.cmd"
 

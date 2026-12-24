@@ -995,6 +995,34 @@ static const struct option longopts[] = {
 	{ "larponly",   no_argument,       NULL, OPT_LARPONLY },
 	{ "lo",         no_argument,       NULL, OPT_LARPONLY },
 	{ "fourier",    no_argument,       NULL, 'f' },
+	/* short long forms */
+	{ "hp", no_argument, NULL, 'h' },
+	{ "ver", no_argument, NULL, 'V' },
+	{ "ui", no_argument, NULL, 'M' },
+	{ "clr", optional_argument, NULL, OPT_COLOR },
+	{ "nc", no_argument, NULL, OPT_NOCOLOR },
+	{ "dat", required_argument, NULL, 'd' },
+	{ "dat2", required_argument, NULL, 'D' },
+	{ "ret", no_argument, NULL, 'r' },
+	{ "pw", required_argument, NULL, 'k' },
+	{ "pw2", required_argument, NULL, 'K' },
+	{ "fix", no_argument, NULL, 'e' },
+	{ "fix2", no_argument, NULL, 'E' },
+	{ "st", required_argument, NULL, 's' },
+	{ "st2", required_argument, NULL, 'S' },
+	{ "it", required_argument, NULL, 'i' },
+	{ "it2", required_argument, NULL, 'I' },
+	{ "qual", required_argument, NULL, 'p' },
+	{ "dx", required_argument, NULL, 'x' },
+	{ "mk", no_argument, NULL, 'm' },
+	{ "stat", no_argument, NULL, 't' },
+	{ "nf", no_argument, NULL, OPT_NOFOIL },
+	{ "sg", optional_argument, NULL, OPT_SIGNATURE },
+	{ "sn", required_argument, NULL, OPT_SIGN },
+	{ "vf", required_argument, NULL, OPT_VERIFY },
+	{ "kg", required_argument, NULL, OPT_KEYGEN },
+	{ "pub", no_argument, NULL, OPT_PUBLIC },
+	{ "ft", no_argument, NULL, 'f' },
 	{ NULL, 0, NULL, 0 }
 };
 
@@ -1294,6 +1322,8 @@ print_help(FILE *f, const char *progname)
 	help_opt(f, "h r s m v hp kg st",
 	    "short: hide read scan menu version help keygen selftest");
 	help_opt(f, "larp", "short name for larpguess (after install)");
+	help_opt(f, "--nc --pub --vf ...",
+	    "every long option has a short form: info/DOCUMENTATION.md");
 
 	ui_print(f, "\n{b}{yel}COVERS{/}\n");
 	help_opt(f, "jpg png ppm pnm", "hidden in the image data");
