@@ -138,3 +138,5 @@ layout, components, loader), `assets/js/` (loader, copy, reveal, demo).
   `larp-histogram` and `larp-seek`.
 - `configure.ac`, `Makefile.am`, `setup.sh`, `version.txt` and `vercel.json` stay
   in the root, where autotools, users and Vercel expect them.
+
+Holiday themes (3 days either side of the day): `website/assets/js/holiday.js` with `holiday.css`, and `holiday_today()` in `src/util/ui.c`. Keep the two lists in step. Preview with `?holiday=halloween` or `LARPGUESS_DATE=2027-10-31`. The README greeting is edited by hand.

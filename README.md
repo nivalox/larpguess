@@ -1,4 +1,6 @@
-# LarpGuess
+# 🎄 LarpGuess 🎄
+
+<p align="center"><b>🎅 Merry Christmas! 🎁</b></p>
 
 <p align="center"><img src="assets/icon.png" alt="LarpGuess icon" width="180"></p>
 
@@ -12,12 +14,12 @@ Windows builds and precompiled downloads.
 
 ## Contents
 
-[Installation](#installation) | [Quick start](#quick-start) | [Usage](#usage) |
+[Installation](#-installation) | [Quick start](#-quick-start) | [Usage](#-usage) |
 [Options](#option-reference) | [Security](#security-notes-and-limitations) |
 [Troubleshooting](#troubleshooting) | [Development](#development) |
-[License](#license)
+[License](#-license)
 
-## Installation
+## 🎁 Installation
 
 ### Windows installer
 
@@ -39,7 +41,6 @@ larp v
 `setup.sh` replaces the old `autogen.sh`. From the source directory:
 
 ```sh
-git clone https://github.com/nivalox/larpguess && cd larpguess
 ./setup.sh
 ```
 
@@ -167,7 +168,7 @@ LarpGuess has been tested on OpenBSD, Linux (x86-64 and aarch64), Android
 or `make uninstall prefix=<where you installed>`. Any PATH line added to your
 shell rc file is left in place (it is harmless).
 
-## Quick start
+## ⛄ Quick start
 
 ```sh
 larpguess hide -k "passphrase" secret.txt cover.jpg out.jpg
@@ -179,7 +180,7 @@ larpguess                               # interactive menu
 After installing, `larp` works in place of `larpguess`. From an uninstalled
 build, run `src/larpguess`.
 
-## Usage
+## 🔔 Usage
 
 Every command and option is described in [info/DOCUMENTATION.md](info/DOCUMENTATION.md).
 
@@ -609,7 +610,7 @@ This product includes software developed by Niels Provos.
 LarpGuess needs a modified libjpeg 6b, bundled in `src/jpeg-6b-steg/`. The
 original is at https://www.ijg.org/files/ and the changes are in `docs/`.
 
-## License
+## 🎄 License
 
 New work is under the [BSD 2-Clause License](LICENSE). Code inherited from
 OutGuess keeps its [original terms](LICENSE.outguess).

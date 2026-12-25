@@ -11,6 +11,7 @@
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "compat.h"
 #include "ui.h"
@@ -166,6 +167,116 @@ ui_err(const char *fmt, ...)
 	va_end(ap);
 }
 
+/*
+ * Holiday themes for the banner: on from 3 days before to 3 days after the day,
+ * by the local clock. LARPGUESS_DATE=YYYY-MM-DD previews another date.
+ */
+static long
+day_number(int y, int m, int d)
+{
+	/* days since a fixed origin, Gregorian calendar */
+	if (m < 3) {
+		y--;
+		m += 12;
+	}
+	return 365L * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + d;
+}
+
+static const char *
+holiday_today(const char **color)
+{
+	static const struct { const char *greet, *color; int m, d; } list[] = {
+		{ "Happy New Year!", "yel", 1, 1 },
+		{ "Happy Valentine's Day!", "mag", 2, 14 },
+		{ "Happy Easter!", "cyn", 0, 0 },
+		{ "Happy Halloween!", "yel", 10, 31 },
+		{ "Happy Thanksgiving!", "red", 11, 0 },
+		{ "Merry Christmas!", "grn", 12, 25 },
+	};
+	const char *env = getenv("LARPGUESS_DATE");
+	time_t now = time(NULL);
+	struct tm *tm = localtime(&now);
+	int y, m, d, v;
+	size_t i;
+
+	if (env == NULL || sscanf(env, "%d-%d-%d", &y, &m, &d) != 3) {
+		if (tm == NULL)
+			return NULL;
+		y = tm->tm_year + 1900;
+		m = tm->tm_mon + 1;
+		d = tm->tm_mday;
+	}
+	for (v = y - 1; v <= y + 1; v++) {
+		for (i = 0; i < sizeof(list) / sizeof(list[0]); i++) {
+			int hm = list[i].m, hd = list[i].d;
+			long diff;
+
+			if (hm == 0) {		/* Easter Sunday */
+				int a = v % 19, b = v / 100, c = v % 100;
+				int h = (19 * a + b - b / 4 -
+				    (b - (b + 8) / 25 + 1) / 3 + 15) % 30;
+				int l = (32 + 2 * (b % 4) + 2 * (c / 4) - h -
+				    c % 4) % 7;
+				int n = h + l - 7 * ((a + 11 * h + 22 * l) / 451)
+				    + 114;
+				hm = n / 31;
+				hd = n % 31 + 1;
+			} else if (hd == 0) {	/* 4th Thursday of November */
+				/* day_number() % 7: 1 is Thursday */
+				hd = 22 + (int)((8 - day_number(v, 11, 1) % 7) % 7);
+			}
+			diff = day_number(y, m, d) - day_number(v, hm, hd);
+			if (diff >= -3 && diff <= 3) {
+				*color = list[i].color;
+				return list[i].greet;
+			}
+		}
+	}
+	return NULL;
+}
+
+static void
+banner_art(FILE *f)
+{
+	static const char *const art[] = {
+		"         ##########",
+		"     ##################",
+		"  ########################",
+		" ##########################",
+		"##..####################..##",
+		"##.....##############.....##",
+		"##..@....##########....@..##",
+		"##..@@@@...######...@@@@..##",
+		"##...@@@@..######..@@@@...##",
+		"###.........####.........###",
+		"############################",
+		" ##########@@@@@@##########",
+		"  #########@@@@@@#########",
+		"   ##########@@@#########",
+		"     #######@@@########",
+		"        ############",
+	};
+	const char *color = "blu";
+	const char *greet = holiday_today(&color);
+	char line[128];
+	size_t i;
+
+	if (greet != NULL && strcmp(greet, "Merry Christmas!") == 0) {
+		ui_print(f, "  {yel}             (){/}\n");
+		ui_print(f, "  {red}            /##\\{/}\n");
+		ui_print(f, "  {red}          /######\\{/}\n");
+		ui_print(f, "  {yel}        (==========){/}\n");
+	}
+	/* color tags are expanded from the format, so put the color in it */
+	snprintf(line, sizeof(line), "  {%s}%%s{/}\n", color);
+	for (i = 0; i < sizeof(art) / sizeof(art[0]); i++)
+		ui_print(f, line, art[i]);
+	if (greet != NULL) {
+		snprintf(line, sizeof(line), "  {%s}*  %%s  *{/}\n", color);
+		ui_print(f, line, greet);
+	}
+}
+
 void
 ui_banner(FILE *f)
 {
@@ -173,22 +284,7 @@ ui_banner(FILE *f)
 	ui_print(f, "  {mag}{b}╦  ╔═╗╦═╗╔═╗{/}{cyn}{b}╔═╗╦ ╦╔═╗╔═╗╔═╗{/}\n");
 	ui_print(f, "  {mag}{b}║  ╠═╣╠╦╝╠═╝{/}{cyn}{b}║ ╦║ ║║╣ ╚═╗╚═╗{/}\n");
 	ui_print(f, "  {mag}{b}╩═╝╩ ╩╩╚═╩  {/}{cyn}{b}╚═╝╚═╝╚═╝╚═╝╚═╝{/}\n");
-	ui_print(f, "  {blu}         ##########{/}\n");
-	ui_print(f, "  {blu}     ##################{/}\n");
-	ui_print(f, "  {blu}  ########################{/}\n");
-	ui_print(f, "  {blu} ##########################{/}\n");
-	ui_print(f, "  {blu}##..####################..##{/}\n");
-	ui_print(f, "  {blu}##.....##############.....##{/}\n");
-	ui_print(f, "  {blu}##..@....##########....@..##{/}\n");
-	ui_print(f, "  {blu}##..@@@@...######...@@@@..##{/}\n");
-	ui_print(f, "  {blu}##...@@@@..######..@@@@...##{/}\n");
-	ui_print(f, "  {blu}###.........####.........###{/}\n");
-	ui_print(f, "  {blu}############################{/}\n");
-	ui_print(f, "  {blu} ##########@@@@@@##########{/}\n");
-	ui_print(f, "  {blu}  #########@@@@@@#########{/}\n");
-	ui_print(f, "  {blu}   ##########@@@#########{/}\n");
-	ui_print(f, "  {blu}     #######@@@########{/}\n");
-	ui_print(f, "  {blu}        ############{/}\n");
+	banner_art(f);
 	ui_print(f, "  {dim}universal steganography tool{/}\n\n");
 }
 

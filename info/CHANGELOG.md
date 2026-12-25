@@ -2,6 +2,8 @@
 
 ## 0.6.8 - 2026-12-23
 
+- The website and menu banner show holiday themes for a week around each
+  holiday, then return to normal.
 - Every long option now has a short form, such as `--pub`, `--vf` and `--nc`.
 - Added `larp-histogram` and `larp-seek` as helper aliases.
 - Added `info/DOCUMENTATION.md` with every command and option.

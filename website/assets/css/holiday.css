@@ -1,0 +1,15 @@
+/* Holiday themes. Nothing here applies unless holiday.js sets data-holiday. */
+:root[data-holiday="christmas"]{--bg:#0d2b1f;--panel:#1c4a34;--ink:#fdf6e9;--dim:#cfe0d4;--hi:#ffd166;--btn:#c92a3a;--line:#2f6b4c;--s1:#c92a3a;--s2:#fdf6e9}
+:root[data-holiday="newyear"]{--bg:#0b0d24;--panel:#1d2150;--ink:#f7f5ff;--dim:#c6c8e8;--hi:#ffd166;--btn:#6b4bd6;--line:#343a78;--s1:#ffd166;--s2:#6b4bd6}
+:root[data-holiday="valentine"]{--bg:#3a0f24;--panel:#621b3d;--ink:#fff0f4;--dim:#f0c4d2;--hi:#ff9eb5;--btn:#c2255c;--line:#86305a;--s1:#ff9eb5;--s2:#fff0f4}
+:root[data-holiday="easter"]{--bg:#2a2250;--panel:#43377a;--ink:#fdfbff;--dim:#d8d1f0;--hi:#b8f2c2;--btn:#7048b8;--line:#5d4f9c;--s1:#b8f2c2;--s2:#ffd6e8}
+:root[data-holiday="halloween"]{--bg:#170f22;--panel:#33204a;--ink:#fff4e6;--dim:#d7c6e4;--hi:#ff9a2e;--btn:#c2550a;--line:#54377a;--s1:#ff9a2e;--s2:#170f22}
+:root[data-holiday="thanksgiving"]{--bg:#2e1a0f;--panel:#54301b;--ink:#fdf1df;--dim:#e3ccb0;--hi:#f2b04a;--btn:#a8461f;--line:#7a4a2c;--s1:#f2b04a;--s2:#a8461f}
+:root[data-holiday] body{border-top:8px solid;border-image:repeating-linear-gradient(45deg,var(--s1) 0 12px,var(--s2) 12px 24px) 8}
+:root[data-holiday] :is(.btn,.code button){background:var(--btn);color:#fff}
+:root[data-holiday] :is(details,dl div,footer){border-color:var(--line)}
+.greeting{margin:0;text-align:center;font-weight:800;font-size:1.4rem;color:var(--hi);animation:glow 2.4s ease-in-out infinite alternate}
+@keyframes glow{to{text-shadow:0 0 14px var(--hi)}}
+:root[data-holiday="christmas"] body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.55;background-image:radial-gradient(2px 2px at 20px 30px,#fff 50%,transparent 51%),radial-gradient(3px 3px at 90px 120px,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 160px 70px,#fff 50%,transparent 51%);background-size:200px 200px;animation:snow 9s linear infinite}
+@keyframes snow{to{background-position:0 200px}}
+@media(prefers-reduced-motion:reduce){.greeting,:root[data-holiday] body::after{animation:none!important}}
