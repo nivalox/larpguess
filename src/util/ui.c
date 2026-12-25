@@ -69,6 +69,30 @@ use_color(FILE *f)
 	return lg_tty_color(lg_fileno(f));
 }
 
+static const char *holiday_today(const char **color);
+
+/* During a holiday the accent color ({cyn}) becomes the holiday's color. */
+static const char *
+season_code(size_t i)
+{
+	static int checked;
+	static const char *accent;
+	size_t j;
+
+	if (strcmp(styles[i].tag, "cyn") != 0)
+		return styles[i].code;
+	if (!checked) {
+		const char *tag = NULL;
+
+		checked = 1;
+		if (holiday_today(&tag) != NULL)
+			for (j = 0; j < sizeof(styles) / sizeof(styles[0]); j++)
+				if (strcmp(styles[j].tag, tag) == 0)
+					accent = styles[j].code;
+	}
+	return accent != NULL ? accent : styles[i].code;
+}
+
 /* Expand {tag} markup in fmt into out. */
 static void
 expand(const char *fmt, int color, char *out, size_t n)
@@ -86,8 +110,9 @@ expand(const char *fmt, int color, char *out, size_t n)
 					if (strlen(styles[i].tag) == len &&
 					    !strncmp(fmt + 1, styles[i].tag, len)) {
 						if (color) {
-							size_t cl = strlen(styles[i].code);
-							memcpy(out + o, styles[i].code, cl);
+							const char *code = season_code(i);
+							size_t cl = strlen(code);
+							memcpy(out + o, code, cl);
 							o += cl;
 						}
 						fmt = end + 1;
@@ -262,15 +287,32 @@ banner_art(FILE *f)
 	size_t i;
 
 	if (greet != NULL && strcmp(greet, "Merry Christmas!") == 0) {
-		ui_print(f, "  {yel}             (){/}\n");
-		ui_print(f, "  {red}            /##\\{/}\n");
-		ui_print(f, "  {red}          /######\\{/}\n");
-		ui_print(f, "  {yel}        (==========){/}\n");
+		/* assets/larpmas.png */
+		ui_print(f, "  {red}           .#######.{/}\n");
+		ui_print(f, "  {red}        .############.{/}\n");
+		ui_print(f, "  {red}      .################.{/}\n");
+		ui_print(f, "  {red}     ##############  \\###.{/}\n");
+		ui_print(f, "     .=================.  (  ){/}\n");
+		ui_print(f, "    (===================)  ''{/}\n");
+		ui_print(f, "   {/}{blu}##########################{/}\n");
+		ui_print(f, "  {/}{blu}##{/}..{/}{blu}####################{/}..{/}{blu}##{/}\n");
+		ui_print(f, "  {/}{blu}##{/}.....{/}{blu}##############{/}.....{/}{blu}##{/}\n");
+		ui_print(f, "  {/}{blu}##{/}..{/}{dim}@{/}....{/}{blu}##########{/}....{/}{dim}@{/}..{/}{blu}##{/}\n");
+		ui_print(f, "  {/}{blu}##{/}..{/}{dim}@@@@{/}...{/}{blu}######{/}...{/}{dim}@@@@{/}..{/}{blu}##{/}\n");
+		ui_print(f, "  {/}{blu}##{/}...{/}{dim}@@@@{/}..{/}{blu}######{/}..{/}{dim}@@@@{/}...{/}{blu}##{/}\n");
+		ui_print(f, "  {/}{blu}###{/}.........{/}{blu}####{/}.........{/}{blu}###{/} {red}  .==.{/}\n");
+		ui_print(f, "  {/}{blu}############################{/}  //  \\\\{/}\n");
+		ui_print(f, "   {/}{blu}##########{/}{dim}@@@@@@{/}{blu}##########{/}  {red} '   //{/}\n");
+		ui_print(f, "    {/}{blu}#########{/}{dim}@@@@@@{/}{blu}#########{/}       //{/}\n");
+		ui_print(f, "     {/}{blu}##########{/}{dim}@@@{/}{blu}#########{/}    {red}   //{/}\n");
+		ui_print(f, "       {/}{blu}#######{/}{dim}@@@{/}{blu}########{/}        //{/}\n");
+		ui_print(f, "          {/}{blu}############{/}         {red} //{/}\n");
+	} else {
+		/* color tags are expanded from the format, so put the color in it */
+		snprintf(line, sizeof(line), "  {%s}%%s{/}\n", color);
+		for (i = 0; i < sizeof(art) / sizeof(art[0]); i++)
+			ui_print(f, line, art[i]);
 	}
-	/* color tags are expanded from the format, so put the color in it */
-	snprintf(line, sizeof(line), "  {%s}%%s{/}\n", color);
-	for (i = 0; i < sizeof(art) / sizeof(art[0]); i++)
-		ui_print(f, line, art[i]);
 	if (greet != NULL) {
 		snprintf(line, sizeof(line), "  {%s}*  %%s  *{/}\n", color);
 		ui_print(f, line, greet);

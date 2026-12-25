@@ -1,5 +1,12 @@
 # Update log
 
+## 0.6.8.5 - 2026-12-24
+
+- The menu banner shows the larpmas icon during Christmas week.
+- CLI accent colors now follow the holiday.
+- Holiday themes on the website last a week, then revert.
+- Added `larpmas.png` alongside the normal icon.
+
 ## 0.6.8 - 2026-12-23
 
 - The website and menu banner show holiday themes for a week around each

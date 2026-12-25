@@ -497,7 +497,7 @@ Capital-letter options configure the second message.
 | `-V` | `--version` | Print version |
 | `-h` | `--help` | Print help |
 
-Environment: `LARPGUESS_KEY` (passphrase), `NO_COLOR` (disable colors).
+Environment: `LARPGUESS_KEY` (passphrase), `NO_COLOR` (disable colors), `LARPGUESS_DATE` (preview a holiday theme).
 `man larpguess` covers the classic options.
 
 ## How it works

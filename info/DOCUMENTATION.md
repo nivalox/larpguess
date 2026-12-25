@@ -204,3 +204,7 @@ The helpers and their aliases are not included on Windows.
 ## Environment
 
 `LARPGUESS_KEY` supplies the passphrase. `NO_COLOR` disables colors.
+
+## Holiday themes
+
+For 3 days either side of New Year, Valentine's Day, Easter, Halloween, US Thanksgiving and Christmas, the banner and accent colors change. Christmas also swaps in the larpmas icon. Preview with `LARPGUESS_DATE=YYYY-MM-DD`.
