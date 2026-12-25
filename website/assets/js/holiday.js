@@ -17,6 +17,7 @@
   addEventListener('DOMContentLoaded',()=>{
     const p=document.createElement('p');p.className='greeting';p.textContent=list[id][0];
     document.querySelector('main').prepend(p);
+    if(id==='christmas')document.querySelectorAll('link[rel="icon"],.logo img').forEach(e=>e[e.href!==undefined?'href':'src']='assets/img/larpmas.png');
     const meta=document.querySelector('meta[name="theme-color"]');
     meta.content=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   });

@@ -2,7 +2,7 @@
 
 <p align="center"><b>🎅 Merry Christmas! 🎁</b></p>
 
-<p align="center"><img src="assets/icon.png" alt="LarpGuess icon" width="180"></p>
+<p align="center"><img src="assets/larpmas.png" alt="LarpGuess icon" width="180"></p>
 
 LarpGuess hides messages and files inside images, text, audio and video. It is a
 fork of [OutGuess](https://github.com/resurrecting-open-source-projects/outguess)

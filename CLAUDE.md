@@ -140,3 +140,7 @@ layout, components, loader), `assets/js/` (loader, copy, reveal, demo).
   in the root, where autotools, users and Vercel expect them.
 
 Holiday themes (3 days either side of the day): `website/assets/js/holiday.js` with `holiday.css`, and `holiday_today()` in `src/util/ui.c`. Keep the two lists in step. Preview with `?holiday=halloween` or `LARPGUESS_DATE=2027-10-31`. The README greeting is edited by hand.
+
+`assets/larpmas.png` is the Christmas icon. The website swaps to it in `holiday.js`; the README uses it until changed by hand.
+
+`assets/icon.png` (normal) and `assets/larpmas.png` (Christmas) must both stay. Copies live in `website/assets/img/`, and both are listed in `Makefile.am`.
