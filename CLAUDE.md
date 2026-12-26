@@ -16,7 +16,7 @@ and an interactive menu. Written in C, built with GNU autotools.
 ./setup.sh -n -c          # build only + run tests (no install prompt)
 ./setup.sh -y -p DIR      # unattended install to DIR
 ./setup.sh uninstall      # remove what setup.sh installed
-make check                # runs the TESTS list in tests/Makefile.am (image round-trips, aliases, sign, public, robust, blob, seek_script)
+make check                # runs the TESTS list in tests/Makefile.am (image round-trips, aliases, sign, public, robust, blob, clean, compat, seek_script)
 src/larpguess --help
 src/larpguess keygen <name> | selftest | menu
 src/larpguess hide|read|scan ...   # command words handled in main() (parse_verb); short forms h r s m v hp kg st; classic -d/-r still work
@@ -77,6 +77,7 @@ still works.
   `package.sh` reads the libjpeg file list from `windows/build-windows.cmd`.
 - Command words are in `parse_verb`. `larp` is made by the hooks in `src/Makefile.am`,
   `scripts/install.sh`, and as a copy by the Windows build and installer.
+- `tests/compat/` holds files made by 0.6.8.5 (`tests/compat.sh`). They must keep reading, and deterministic embeds must stay byte-identical. Blob covers with a key are salted and random on every run (also in 0.6.8.5), so those are checked by cross-reading only.
 - `--lo` is an alias of `--larponly`.
 - `blob_run` prints status to stderr, because stdout may carry the message.
 - Image handlers are also picked by content (`sniff_handler`).

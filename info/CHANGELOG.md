@@ -1,5 +1,46 @@
 # Update log
 
+## 0.7.0
+
+Nothing about the file formats changes. Files made by 0.6.8.5 and earlier
+still read, and new embeds are byte-identical to 0.6.8.5 where the format is
+deterministic (`tests/compat.sh` checks this with real 0.6.8.5 files).
+
+- `--clean` (also `larp clean`): removes what LarpGuess hid in a cover, on
+  purpose. Text, MP3 and MP4 covers come back as they were; images get random
+  low bits. Replaces the cover in place, or writes to an output name.
+- **Behaviour change:** hiding without a passphrase now makes a `--public`
+  message. `--classic` (`--csc`) gives the old default-key format, which
+  OutGuess can read. Old files still read without `-k`. `-D`, `--lo`, `-i` and
+  `-s` keep the old format. Public messages hold 8 bytes less.
+- `--help` warns when GitHub's `version.txt` is newer than your copy
+  (`LARPGUESS_NO_UPDATE_CHECK=1` turns it off).
+- `--strong` (`--stg`): an opt-in `--lo` format using Argon2id (3 passes over
+  64 MiB) and ChaCha20-Poly1305. Readers detect it. Versions before 0.7.0 can't
+  read it. Images are read back with `--strong` or `--lo`, as for `--lo`.
+  On images, the bit positions still come from the older SHA-512 stretching.
+- `clean` takes several files; `-o` writes a copy of one. It refuses links and
+  special files, keeps permissions, and replaces a file only when the new one is
+  complete on disk.
+- `fingerprint <key.pub>`; Info and Clean in the menu; a warning when hiding
+  with no passphrase; reproducible release tarballs (GNU tar).
+- `info` (also `larp info`): size, capacity and whether text, audio or video
+  covers hold data. Unsupported covers are reported with the reason.
+- `--dry-run` with `hide`: checks the message fits and writes nothing.
+- `-` as the message (or `-d -`) reads standard input: `cat note | larp h - cover.png out.png`.
+- `--wipe` with `hide`: reads the output back with the same key and checks it
+  matches, then overwrites and removes the cover. Refuses symbolic links and
+  any setup that can't be verified.
+- Unsupported formats say which formats work, and why WebP, GIF, HEIC/HEIF and
+  AVIF are not supported (no codec in LarpGuess).
+- `LARPGUESS_NO_HOLIDAY=1` turns off the holiday greeting in the banner.
+- Shell completions for bash, zsh and fish (`completions/`). The zsh and fish
+  files are not yet tested by the project.
+- Release packages come with a `.sha256` file next to each tarball.
+- `info/THREAT-MODEL.md`: what LarpGuess protects, against whom, and what it
+  does not.
+- New tests: `tests/clean.sh`, and `tests/compat.sh` with 0.6.8.5 files.
+
 ## 0.6.8.5 - 2026-12-24
 
 - The menu banner shows the larpmas icon during Christmas week.

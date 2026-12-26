@@ -15,6 +15,14 @@ Hides `<message>` in `<cover>`. If `<message>` is not a file, the text itself is
 
 Useful options: `-k` passphrase, `-p` JPEG quality (75-100), `-e` error correction, `--sign`, `--signature`, `--public`, `--lo`.
 
+New in 0.7.0: `--dry-run` checks that the message fits and writes nothing. `-` in place of the message reads standard input (`-d -` also works). `--wipe` reads the output back with the same key and only then overwrites and removes the cover (see clean below and `THREAT-MODEL.md`). It never deletes the hidden copy.
+
+```sh
+cat note.txt | larp h -k pass - cover.png out.png
+larp h --dry-run -k pass secret.zip cover.png out.png
+larp h --wipe -k pass secret.txt cover.png out.png
+```
+
 ```sh
 larp h -k pass "meet at 9" cover.jpg out.jpg
 larp h -k pass secret.zip song.mp3 out.mp3
@@ -192,6 +200,67 @@ Every long option also has a short form. `--extract` is the same as `--ret`.
 | `--fourier` | `--ft` |
 | `--larponly` | `--lo` |
 
+## info
+
+Aliases: `i`
+
+```
+larpguess info <file>...
+```
+
+Prints the format, size and capacity of a cover. For text, MP3 and MP4 covers it also says whether LarpGuess data is visible. For images it can't tell without the key, so use `scan -k KEY` or `read` for public messages. Unsupported formats are reported with the reason.
+
+## clean
+
+Aliases: `cl`, or the option `--clean`
+
+```
+larpguess clean <file>...
+larpguess clean <file> -o <output>
+```
+
+Removes what LarpGuess hid in a cover. Each file is replaced with its cleaned copy. With one file, `-o <output>` (same format) writes the copy there and keeps the original. Symbolic links, hard-linked files (without `-o`) and non-regular files are refused.
+
+- Text: removes the invisible characters LarpGuess uses. A cover with no data comes back unchanged.
+- MP3: removes the APEv2 item. MP4, M4A, M4V, MOV: removes the trailing `free` boxes. Both come back byte for byte when the cover was clean before hiding.
+- Images (PNG, JPEG, PPM, PNM): every bit LarpGuess could have used gets a random value. The picture changes by at most one level per sample for PNM and PNG. JPEG is re-encoded, as for hiding.
+
+Clean does not keep a backup and does not remove data hidden by other tools. See `THREAT-MODEL.md`.
+
+```sh
+larp clean out.png              # replace in place
+larp clean out.png -o clean.png  # keep out.png, write clean.png
+larp clean *.png                 # clean each one
+```
+
+## fingerprint
+
+Aliases: `fp`
+
+`larpguess fingerprint <key.pub>` prints a public key's fingerprint, to compare with the one `keygen` showed its owner.
+
+## --strong
+
+`larp h --strong -k PASS message cover out` seals with Argon2id and ChaCha20-Poly1305. Only 0.7.0 and later can read it. Text, audio and video are read as usual; images need `--strong` or `--lo` on read. It needs 64 MiB of free memory and takes under a second on a desktop. See `THREAT-MODEL.md` for its limit on images.
+
+## Public by default
+
+Without `-k` or `LARPGUESS_KEY`, `hide` makes a public message (as `--public`). Add `-k PASS` to encrypt, or `--classic` for the old default-key format that OutGuess can read. `--help` checks GitHub for a newer version; `LARPGUESS_NO_UPDATE_CHECK=1` turns that off.
+
+## Safety options
+
+`--clean` (`--cln`), `--dry-run` (`--dr`), `--wipe` (`--wp`), `-o` (`--output`, `--out`, for clean only). The interactive menu has Info (4) and Clean (5).
+
+## Cover formats
+
+Images: PNG (16-bit is refused), JPEG, PPM, PNM. Text: `.txt`, `.md`. Audio and video: `.mp3`, `.m4a`, `.mp4`, `.m4v`, `.mov`.
+
+Not supported: WebP (needs its own codec), HEIC, HEIF and AVIF (need HEVC or AV1 codecs), GIF (palette images cannot carry the data), BMP and TIFF (not written yet). Convert these to PNG first.
+
+## Shell completion
+
+Completion files are in `completions/`: `larpguess` and `larp` for bash (install in `bash-completion/completions`), `_larpguess` for zsh, and `larpguess.fish` for fish. The bash file is tested with simulated completion; the zsh and fish files are not yet tested.
+
 ## Helper programs
 
 | Program | Alias | Does |
@@ -203,8 +272,8 @@ The helpers and their aliases are not included on Windows.
 
 ## Environment
 
-`LARPGUESS_KEY` supplies the passphrase. `NO_COLOR` disables colors.
+`LARPGUESS_KEY` supplies the passphrase. `NO_COLOR` disables colors. `LARPGUESS_NO_HOLIDAY=1` turns off the holiday greeting.
 
 ## Holiday themes
 
-For 3 days either side of New Year, Valentine's Day, Easter, Halloween, US Thanksgiving and Christmas, the banner and accent colors change. Christmas also swaps in the larpmas icon. Preview with `LARPGUESS_DATE=YYYY-MM-DD`.
+For 3 days either side of New Year, Valentine's Day, Easter, Halloween, US Thanksgiving and Christmas, the banner and accent colors change. Christmas also swaps in the larpmas icon. Preview with `LARPGUESS_DATE=YYYY-MM-DD`. Turn them off with `LARPGUESS_NO_HOLIDAY=1`. The website accepts `?holiday=none`.

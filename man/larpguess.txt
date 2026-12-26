@@ -128,6 +128,31 @@ PUBLIC PAYLOADS
  verify, or the public payload is damaged, nothing is written; a bad signature
  exits with status 3.
 
+CLEANING
+ --clean <file>... [-o <output>]
+        Removes what LarpGuess hid in a cover, on purpose. Text, MP3 and MP4
+        covers come back byte for byte; images get random low bits. Without an
+        output name the cover is replaced. Also: larpguess clean <file>.... -o needs one file.
+
+ --classic
+        With hide and no passphrase: the old default-key format. Without it,
+        hiding with no passphrase makes a public message.
+
+ --strong
+        With hide: Argon2id and ChaCha20-Poly1305. Needs 0.7.0 to read. Images
+        are read with --strong or --lo.
+
+ --dry-run
+        With hide: check that the message fits, and write nothing.
+
+ --wipe
+        With hide: read the output back with the same key, and only then
+        overwrite and remove the cover. Needs -k, --public or --lo.
+
+ info <file>
+        Shows the size and capacity of a cover, and whether text, audio or video
+        holds LarpGuess data.
+
 SEE ALSO
  cjpeg(1), djpeg(1), pnm(5), seek_script(1), stirmark(1)
 

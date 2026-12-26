@@ -16,11 +16,22 @@ printf '#define VERSION "%s"\n#define HAVE_MMAP 1\n' "$ver" > dist/obj/config.h
 jpeg=$(grep '^set "JPEG=' windows/build-windows.cmd | grep -o '%JD%\\[a-z0-9]*\.c' | sed "s#.*\\\\#$J/#")
 $CC -O2 -w -DHAVE_CONFIG_H -DHAVE_STDC_HEADERS -Idist/obj -Isrc -Isrc/carriers -Isrc/crypto \
     -Isrc/stego -Isrc/util -I$J src/larpguess.c src/crypto/arc.c src/crypto/md5.c \
-    src/crypto/ed25519.c src/crypto/sig.c src/crypto/larp.c src/stego/golay.c \
+    src/crypto/ed25519.c src/crypto/sig.c src/crypto/larp.c src/crypto/strong.c src/stego/golay.c \
     src/stego/iterator.c src/carriers/*.c src/util/ui.c src/util/compat.c $jpeg \
     ${LDFLAGS:-} -lm -o "$out/larpguess"
 $CC -O2 -w -DHAVE_CONFIG_H -Idist/obj -Isrc -Isrc/carriers -Isrc/crypto -Isrc/stego -Isrc/util -I$J src/tools/histogram.c ${LDFLAGS:-} -lm -o "$out/larpguess-histogram"
-cp src/tools/seek_script scripts/install.sh LICENSE LICENSE.outguess docs/LICENSE.golay README.md info/DOCUMENTATION.md info/CHANGELOG.md "$out/"
+cp src/tools/seek_script scripts/install.sh LICENSE LICENSE.outguess docs/LICENSE.golay README.md info/DOCUMENTATION.md info/CHANGELOG.md info/THREAT-MODEL.md "$out/"
+cp -R completions "$out/"
 cp $J/README "$out/README.libjpeg"
-tar -czf "dist/$name.tar.gz" -C dist "$name"
+# same source and compiler -> same tarball: fixed order, owner and time
+if tar --version 2>/dev/null | grep -q GNU; then
+    epoch=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 0)}
+    tar --sort=name --mtime="@$epoch" --owner=0 --group=0 --numeric-owner \
+        --mode='u+rwX,go+rX,go-w' -C dist -cf - "$name" | gzip -n > "dist/$name.tar.gz"
+else
+    tar -czf "dist/$name.tar.gz" -C dist "$name"
+fi
+# SHA-256 next to the tarball, in the format sha256sum -c reads
+(cd dist && if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$name.tar.gz"; else shasum -a 256 "$name.tar.gz"; fi) > "dist/$name.tar.gz.sha256"
 echo "dist/$name.tar.gz"

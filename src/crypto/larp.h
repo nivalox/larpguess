@@ -28,6 +28,11 @@ void lgo_wipe(lgo_keys *k);
 unsigned char *lgo_seal(const lgo_keys *k, const unsigned char *msg,
     size_t len, size_t *outlen, const char **err);
 
+/* --strong: salt | ChaCha20-Poly1305 ciphertext | tag, keyed with Argon2id
+ * (3 passes over 64 MiB). Only LarpGuess 0.7.0 and later can read it. */
+unsigned char *lgo_seal_strong(const lgo_keys *k, const unsigned char *msg,
+    size_t len, size_t *outlen, const char **err);
+
 /* Decrypts data in place; the message is moved to its start.
  * Returns 0, or -1 if this is not an intact payload for these keys. */
 int lgo_open(const lgo_keys *k, unsigned char *data, size_t len,

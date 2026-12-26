@@ -1,0 +1,2 @@
+a quiet cover text, with spaces
+and a second line

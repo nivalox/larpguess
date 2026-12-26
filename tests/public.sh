@@ -135,12 +135,12 @@ for img in test.png test.jpg test.ppm test.pnm; do
 	cmp message.txt pub-msg.txt || fail "$img: private message changed"
 	grep -q "Payload" pub-err.txt && fail "$img: private message reported as a public payload"
 	# no key at all: the classic default key still works (public lookup runs first)
-	$L -d message.txt $img pub-def.$ext >/dev/null 2>&1 || fail "$img: default-key hide"
+	$L --classic -d message.txt $img pub-def.$ext >/dev/null 2>&1 || fail "$img: default-key hide"
 	$L -r pub-def.$ext pub-msg.txt 2> pub-err.txt || fail "$img: default-key read"
 	cmp message.txt pub-msg.txt || fail "$img: default-key message changed"
 	grep -q "Payload" pub-err.txt && fail "$img: default-key message reported as public"
 	# a signed default-key message is still verifiable without -k
-	$L --sign pub-alice.key -d message.txt $img pub-defs.$ext >/dev/null 2>&1 || fail "$img: default-key signed hide"
+	$L --classic --sign pub-alice.key -d message.txt $img pub-defs.$ext >/dev/null 2>&1 || fail "$img: default-key signed hide"
 	$L --verify pub-alice.pub -r pub-defs.$ext pub-msg.txt 2> pub-err.txt \
 		|| fail "$img: default-key signed read"
 	cmp message.txt pub-msg.txt || fail "$img: default-key signed message changed"

@@ -387,6 +387,8 @@ Reading shows `Payload: public - plain text, no passphrase` for a public payload
 (and says when it is unsigned). LarpOnly payloads print `Payload: larponly`;
 classic encrypted payloads print no such line.
 
+**Without a passphrase, hiding makes a public message** (since 0.7.0). Use `-k` to encrypt, or `--classic` for the old default-key format.
+
 - **The key inside the image is not proof of identity.** Anybody can sign a
   public message with a key of their own. Without `--verify <pub file>` LarpGuess
   prints `Signature consistent with the key inside the image ... author NOT
@@ -408,6 +410,22 @@ classic encrypted payloads print no such line.
 - Public messages are **less stealthy**: plain text is not whitened by the
   passphrase keystream (its bits are less random), and the bit positions are
   public. Anyone who suspects an image can read it, or detect it more easily.
+
+### Cleaning covers and checking them
+
+`larp info` shows a cover's size and capacity, and whether a text, audio or video file holds LarpGuess data. `larp clean` removes what LarpGuess hid, on purpose. Text, MP3 and MP4 covers come back byte for byte; image covers get random low bits. `--dry-run` checks that a message fits before anything is written, and `--wipe` overwrites the original cover only after the hidden copy reads back correctly.
+
+```sh
+larp info out.png
+larp clean out.png -o clean.png       # keep out.png, write clean.png
+larp h --dry-run -k pass "meet at 9" cover.png out.png
+cat secret.txt | larp h -k pass - cover.png out.png
+larp h --wipe -k pass secret.txt cover.png out.png
+```
+
+For the strongest encryption add `--strong` (Argon2id and ChaCha20-Poly1305, readable by 0.7.0 and later).
+
+Read [info/THREAT-MODEL.md](info/THREAT-MODEL.md) before relying on `--clean` or `--wipe`.
 
 ### Interactive menu
 
@@ -520,6 +538,9 @@ Retrieval repeats steps 1-3 with the same key and decodes the stored message.
 Text, audio and video covers skip these steps and store the sealed payload whole.
 
 ## Security notes and limitations
+
+The full threat model, with what each mode does and does not protect, is in [info/THREAT-MODEL.md](info/THREAT-MODEL.md).
+
 
 Read this before relying on LarpGuess for anything important.
 

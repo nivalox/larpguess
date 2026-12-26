@@ -1,0 +1,25 @@
+# bash completion for larpguess and larp.
+# Install as $(datadir)/bash-completion/completions/larpguess (bash-completion
+# loads it), or source this file from ~/.bashrc.
+_larpguess_complete() {
+    local cur prev verbs opts
+    COMPREPLY=()
+    cur="${COMP_WORDS[COMP_CWORD]}"
+    prev="${COMP_WORDS[COMP_CWORD-1]}"
+    verbs="hide read scan info clean menu help version keygen selftest fingerprint"
+    opts="--clean --output -o --dry-run --wipe --strong --classic --public --lo --larponly --sign --verify --signature --key --key2 --data --data2 --retrieve --menu --ecc --ecc2 --start --iterations --derive --mark --no-foil --color --no-color --help --version -k -K -d -D -r -M -e -E -s -i -x -m -F -h -V"
+    case "$prev" in
+        -k|--key|-K|--key2|--color|--sign|--verify|--kg|--keygen|-p|--param|-s|-S|-i|-I|-x)
+            # a value, not a file: nothing useful to offer
+            return 0 ;;
+    esac
+    if [ "$COMP_CWORD" -eq 1 ]; then
+        COMPREPLY=( $(compgen -W "$verbs $opts" -- "$cur") )
+        return 0
+    fi
+    case "$cur" in
+        -*) COMPREPLY=( $(compgen -W "$opts" -- "$cur") ) ;;
+        # anything else: leave COMPREPLY empty, -o default completes files
+    esac
+}
+complete -o default -F _larpguess_complete larpguess larp

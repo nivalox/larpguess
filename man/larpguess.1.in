@@ -235,6 +235,18 @@ Disable colored output.
 Every option has a long form, see \fBlarpguess --help\fP. Also available:
 \fB--menu\fP, \fB--version\fP, \fB--color\fP[=auto|always|never],
 \fB--no-color\fP, \fB--no-foil\fP.
+.SH CLEANING
+\fB\-\-clean\fP <file>... (or \fBclean\fP) removes what LarpGuess hid and replaces each
+file; with one file, \fB\-o\fP <output> writes a copy instead. \fB\-\-dry\-run\fP checks
+that a message fits and writes nothing. \fB\-\-wipe\fP reads the output back, then
+overwrites and removes the cover. \fBinfo\fP <file>... shows capacity, and
+\fBfingerprint\fP <key.pub> shows a key fingerprint. \fB\-\-strong\fP seals with
+Argon2id and ChaCha20\-Poly1305 (0.7.0 or later to read; images need
+\fB\-\-strong\fP or \fB\-\-lo\fP).
+.PP
+Hiding without a passphrase makes a public message; \fB\-\-classic\fP gives the old
+default\-key format. \fB\-\-help\fP checks for a newer version unless
+$LARPGUESS_NO_UPDATE_CHECK is set.
 .PP
 Covers may also be txt, md, mp3, m4a, mp4, m4v or mov files.
 .PP

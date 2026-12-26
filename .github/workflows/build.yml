@@ -65,7 +65,7 @@ jobs:
     - uses: actions/upload-artifact@v4
       with:
         name: larpguess-${{ matrix.platform }}-release
-        path: dist/*.tar.gz
+        path: dist/*.tar.gz*
         retention-days: 14
         if-no-files-found: error
 
@@ -80,6 +80,6 @@ jobs:
     - uses: actions/upload-artifact@v4
       with:
         name: larpguess-termux-aarch64-release
-        path: dist/*.tar.gz
+        path: dist/*.tar.gz*
         retention-days: 14
         if-no-files-found: error

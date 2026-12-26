@@ -1,0 +1,30 @@
+#compdef larpguess larp
+# zsh completion for larpguess and larp. Install in a directory on $fpath
+# (for example /usr/share/zsh/site-functions).
+_larpguess() {
+  local -a verbs
+  local state line
+  verbs=(hide read scan info clean menu help version keygen selftest fingerprint)
+  _arguments -C -s \
+    '(- *)'{-h,--help}'[print help]' \
+    '(- *)'{-V,--version}'[print version]' \
+    '(-M --menu)'{-M,--menu}'[interactive menu]' \
+    '(-k --key)'{-k,--key}'[passphrase]:passphrase: ' \
+    '(-d --data)'{-d,--data}'[message file to hide]:message file:_files' \
+    '(-r --retrieve)'{-r,--retrieve}'[extract a hidden message]' \
+    '--clean[wipe what LarpGuess hid in a cover]' \
+    '(-o --output)'{-o,--output}'[where clean writes its copy]:output:_files' \
+    '--strong[Argon2id and ChaCha20-Poly1305]' \
+    '--classic[old default-key format]' \
+    '--dry-run[check the message fits, write nothing]' \
+    '--wipe[read the output back, then overwrite and remove the cover]' \
+    '--public[store the message as plain text]' \
+    '(--lo --larponly)'{--lo,--larponly}'[format only LarpGuess reads]' \
+    '--no-color[no colour]' \
+    '1: :->first' \
+    '*: :_files'
+  if [[ $state == first ]]; then
+    _describe -t commands 'command' verbs
+  fi
+}
+_larpguess "$@"

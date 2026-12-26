@@ -291,3 +291,80 @@ blob_find(int type, const unsigned char *d, size_t len, size_t *plen,
 	*plen = n;
 	return out;
 }
+
+/*
+ * --clean: the cover without what LarpGuess put into it. Text loses the
+ * invisible characters it uses, MP3 loses its APEv2 item and MP4 loses the
+ * trailing free boxes it appends to. Anything that doesn't match exactly is
+ * left alone, so a damaged structure is reported, never guessed at.
+ */
+unsigned char *
+blob_clean(int type, const unsigned char *c, size_t clen, size_t *outlen,
+    size_t *removed, const char **err)
+{
+	unsigned char *out;
+	size_t i, o = 0, n = 0;
+
+	*removed = 0;
+	out = malloc(clen + 1);
+	if (out == NULL)
+		return fail(err, "out of memory");
+
+	if (type == BLOB_TXT) {
+		/* never edit a binary (or UTF-16) file that is merely named .txt */
+		if (memchr(c, '\0', clen) != NULL) {
+			free(out);
+			return fail(err, "not a UTF-8 text file; left untouched");
+		}
+		for (i = 0; i < clen; ) {
+			if (zw_at(c, clen, i) >= 0) {
+				i += 3;
+				n++;
+				continue;
+			}
+			out[o++] = c[i++];
+		}
+	} else if (type == BLOB_MP4) {
+		size_t keep = clen, last;
+
+		if (clen < 8 || memcmp(c + 4, "ftyp", 4) != 0 ||
+		    mp4_walk(c, clen, &last) != 0) {
+			free(out);
+			return fail(err, "not an MP4/M4A file, or its box structure is damaged");
+		}
+		/* the free boxes at the end are where LarpGuess stores its data */
+		while (keep >= 8 && mp4_walk(c, keep, &last) == 0 &&
+		    be32(c + last) >= 8 && memcmp(c + last + 4, "free", 4) == 0) {
+			keep = last;
+			n++;
+		}
+		memcpy(out, c, keep);
+		o = keep;
+	} else {
+		size_t end = mp3_end(c, clen), size, start;
+
+		if (end >= 64 + APE_ITEMHDR && memcmp(c + end - 32, "APETAGEX", 8) == 0) {
+			size = le32(c + end - 20);
+			if (size >= 32 + APE_ITEMHDR && size <= end - 32) {
+				const unsigned char *it = c + end - size;
+
+				start = end - size - 32;
+				if (le32(it) == size - 32 - APE_ITEMHDR &&
+				    memcmp(it + 8, APE_KEY, APE_KEYLEN) == 0 &&
+				    memcmp(c + start, "APETAGEX", 8) == 0) {
+					memcpy(out, c, start);
+					memcpy(out + start, c + end, clen - end);
+					o = start + (clen - end);
+					n = 1;
+				}
+			}
+		}
+		if (n == 0) {
+			memcpy(out, c, clen);
+			o = clen;
+		}
+	}
+	*outlen = o;
+	*removed = n;
+	return out;
+}

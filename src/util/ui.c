@@ -218,12 +218,15 @@ holiday_today(const char **color)
 		{ "Happy Thanksgiving!", "red", 11, 0 },
 		{ "Merry Christmas!", "grn", 12, 25 },
 	};
+	const char *off = getenv("LARPGUESS_NO_HOLIDAY");
 	const char *env = getenv("LARPGUESS_DATE");
 	time_t now = time(NULL);
 	struct tm *tm = localtime(&now);
 	int y, m, d, v;
 	size_t i;
 
+	if (off != NULL && *off != '\0')	/* LARPGUESS_NO_HOLIDAY=1: no greeting */
+		return NULL;
 	if (env == NULL || sscanf(env, "%d-%d-%d", &y, &m, &d) != 3) {
 		if (tm == NULL)
 			return NULL;
@@ -437,7 +440,7 @@ menu_embed(const char *self)
 	snprintf(def, sizeof(def), "larp-out%s", file_ext(cover));
 	if (ui_prompt("Output image", def, out, sizeof(out)))
 		return;
-	if (ui_prompt_secret("Passphrase (Enter = default key)", key, sizeof(key)))
+	if (ui_prompt_secret("Passphrase (Enter = public, anyone can read)", key, sizeof(key)))
 		return;
 	ecc = ui_confirm("Use error-correcting encoding?", 0);
 
@@ -469,7 +472,7 @@ menu_extract(const char *self)
 		return;
 	if (ui_prompt("Write message to", "message.out", out, sizeof(out)))
 		return;
-	if (ui_prompt_secret("Passphrase (Enter = default key)", key, sizeof(key)))
+	if (ui_prompt_secret("Passphrase (Enter = none)", key, sizeof(key)))
 		return;
 	ecc = ui_confirm("Was error-correcting encoding used?", 0);
 
@@ -487,6 +490,26 @@ menu_extract(const char *self)
 	launch(self, argv);
 }
 
+/* info and clean on one file; both run the normal command */
+static void
+menu_file_verb(const char *self, const char *verb, int destructive)
+{
+	char file[1024];
+	char *argv[5];
+
+	if (ui_prompt("File", NULL, file, sizeof(file)) || file[0] == '\0')
+		return;
+	if (destructive && !ui_confirm("Replace it with a cleaned copy? "
+	    "This can't be undone", 0))
+		return;
+	argv[0] = (char *)self;
+	argv[1] = (char *)verb;
+	argv[2] = "--";
+	argv[3] = file;
+	argv[4] = NULL;
+	launch(self, argv);
+}
+
 void
 menu_run(const char *self)
 {
@@ -497,6 +520,8 @@ menu_run(const char *self)
 		ui_print(stderr, "  {mag}{b}1{/}  Embed      {dim}hide a message in an image{/}\n");
 		ui_print(stderr, "  {mag}{b}2{/}  Extract    {dim}recover a hidden message{/}\n");
 		ui_print(stderr, "  {mag}{b}3{/}  Help       {dim}all options and examples{/}\n");
+		ui_print(stderr, "  {mag}{b}4{/}  Info       {dim}what a file can hold{/}\n");
+		ui_print(stderr, "  {mag}{b}5{/}  Clean      {dim}remove hidden data from a file{/}\n");
 		ui_print(stderr, "  {mag}{b}q{/}  Quit\n\n");
 		ui_print(stderr, "  {cyn}›{/} ");
 		fflush(stderr);
@@ -513,11 +538,17 @@ menu_run(const char *self)
 		case '3':
 			print_help(stderr, self);
 			break;
+		case '4':
+			menu_file_verb(self, "info", 0);
+			break;
+		case '5':
+			menu_file_verb(self, "clean", 1);
+			break;
 		case 'q':
 		case 'Q':
 			return;
 		default:
-			ui_warn("pick 1, 2, 3 or q\n");
+			ui_warn("pick 1 to 5 or q\n");
 		}
 	}
 }

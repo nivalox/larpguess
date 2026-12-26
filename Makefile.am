@@ -13,7 +13,15 @@ SUBDIRS = src tests
 
 man_MANS = man/larpguess.1 man/seek_script.1
 
-EXTRA_DIST = assets/icon.png assets/larpmas.png scripts/package.sh scripts/install.sh LICENSE.outguess version.txt info/CHANGELOG.md info/CONTRIBUTING.md info/DOCUMENTATION.md windows/build-windows.cmd \
+# shell completions for larpguess and larp (see info/DOCUMENTATION.md)
+bashcompdir = $(datadir)/bash-completion/completions
+dist_bashcomp_DATA = completions/larpguess completions/larp
+zshcompdir = $(datadir)/zsh/site-functions
+dist_zshcomp_DATA = completions/_larpguess
+fishcompdir = $(datadir)/fish/vendor_completions.d
+dist_fishcomp_DATA = completions/larpguess.fish
+
+EXTRA_DIST = assets/icon.png assets/larpmas.png scripts/package.sh scripts/install.sh LICENSE.outguess version.txt info/CHANGELOG.md info/THREAT-MODEL.md info/CONTRIBUTING.md info/DOCUMENTATION.md windows/build-windows.cmd \
              windows/config.h windows/run-tests.cmd \
              docs/RELEASING.md docs/LICENSE.golay docs/README.jpeg-diff \
              docs/STIRMARK-README man/larpguess.txt man/seek_script.txt \

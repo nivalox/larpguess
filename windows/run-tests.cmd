@@ -52,6 +52,11 @@ if not "%RC%"=="0" (
 
 echo.
 echo == signatures
+> win-clean.txt echo a b c d e f
+"%L%" hide --public hello win-clean.txt win-hidden.txt >nul 2>&1
+"%L%" clean -o win-cleaned.txt win-hidden.txt >nul 2>&1
+fc /b win-clean.txt win-cleaned.txt >nul 2>&1 && (echo ok   clean restores text) || call :fail "clean text"
+del win-clean.txt win-hidden.txt win-cleaned.txt >nul 2>&1
 "%L%" selftest >nul 2>&1 && (echo ok   crypto self-test) || call :fail "crypto self-test"
 "%L%" keygen win-alice >nul 2>&1 || call :fail "keygen alice"
 "%L%" keygen win-bob >nul 2>&1 || call :fail "keygen bob"

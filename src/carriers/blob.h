@@ -13,5 +13,9 @@ unsigned char *blob_hide(int type, const unsigned char *cover, size_t clen,
     const unsigned char *pay, size_t plen, size_t *outlen, const char **err);
 unsigned char *blob_find(int type, const unsigned char *d, size_t len,
     size_t *plen, const char **err);
+/* --clean: a copy of the cover without LarpGuess's carrier; *removed counts
+ * the pieces taken out. Caller frees the result. */
+unsigned char *blob_clean(int type, const unsigned char *c, size_t clen,
+    size_t *outlen, size_t *removed, const char **err);
 
 #endif

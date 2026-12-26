@@ -48,6 +48,10 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 
+#ifdef _WIN32
+#include <io.h>		/* _commit */
+#endif
+#include <sys/stat.h>
 #include "config.h"
 
 #ifdef HAVE_MMAP
@@ -79,6 +83,7 @@
 #include "ui.h"
 #include "sig.h"
 #include "larp.h"
+#include "strong.h"
 #include "blob.h"
 
 #if defined(_WIN32) && defined(__MINGW32__)
@@ -959,7 +964,7 @@ munmap_file(u_char *data, int len)
 
 enum { OPT_COLOR = 256, OPT_NOCOLOR, OPT_NOFOIL, OPT_SIGNATURE, OPT_SIGN,
        OPT_VERIFY, OPT_KEYGEN, OPT_PUBLIC,
-       OPT_LARPONLY };
+       OPT_LARPONLY, OPT_CLEAN, OPT_DRYRUN, OPT_WIPE, OPT_STRONG, OPT_CLASSIC };
 
 /* set by `scan` for the copy of ourselves that examines one image */
 #define SCAN_ENV	"LARPGUESS_SCAN_CHILD"
@@ -1023,6 +1028,19 @@ static const struct option longopts[] = {
 	{ "kg", required_argument, NULL, OPT_KEYGEN },
 	{ "pub", no_argument, NULL, OPT_PUBLIC },
 	{ "ft", no_argument, NULL, 'f' },
+	/* cleaning, dry runs and wiping */
+	{ "clean",   no_argument, NULL, OPT_CLEAN },
+	{ "cln",     no_argument, NULL, OPT_CLEAN },
+	{ "output",  required_argument, NULL, 'o' },
+	{ "out",     required_argument, NULL, 'o' },
+	{ "dry-run", no_argument, NULL, OPT_DRYRUN },
+	{ "dr",      no_argument, NULL, OPT_DRYRUN },
+	{ "classic", no_argument, NULL, OPT_CLASSIC },
+	{ "csc",     no_argument, NULL, OPT_CLASSIC },
+	{ "strong",  no_argument, NULL, OPT_STRONG },
+	{ "stg",     no_argument, NULL, OPT_STRONG },
+	{ "wipe",    no_argument, NULL, OPT_WIPE },
+	{ "wp",      no_argument, NULL, OPT_WIPE },
 	{ NULL, 0, NULL, 0 }
 };
 
@@ -1044,7 +1062,8 @@ help_opt(FILE *f, const char *flags, const char *desc)
 /* ---- friendly command words: hide / read / scan ---------------------- */
 
 enum { VERB_NONE = 0, VERB_HIDE, VERB_READ, VERB_SCAN, VERB_HELP,
-       VERB_VERSION, VERB_MENU, VERB_KEYGEN, VERB_SELFTEST };
+       VERB_VERSION, VERB_MENU, VERB_KEYGEN, VERB_SELFTEST, VERB_INFO,
+       VERB_CLEAN, VERB_FINGERPRINT };
 
 static int
 parse_verb(const char *w)
@@ -1061,7 +1080,10 @@ parse_verb(const char *w)
 		{ "menu", VERB_MENU },
 		{ "keygen", VERB_KEYGEN },
 		{ "selftest", VERB_SELFTEST },
+		{ "info", VERB_INFO },  { "clean", VERB_CLEAN },
+		{ "fingerprint", VERB_FINGERPRINT }, { "fp", VERB_FINGERPRINT },
 		/* short forms */
+		{ "i", VERB_INFO },     { "cl", VERB_CLEAN },
 		{ "h", VERB_HIDE },     { "r", VERB_READ },
 		{ "s", VERB_SCAN },     { "m", VERB_MENU },
 		{ "v", VERB_VERSION },  { "hp", VERB_HELP },
@@ -1301,11 +1323,64 @@ public_retrieve(bitmap *bm, int flags, u_char **out, int *outlen)
 	return LGP_OK;
 }
 
+/* 1 when dotted version a is older than b */
+static int
+version_older(const char *a, const char *b)
+{
+	while (*a != '\0' || *b != '\0') {
+		char *ea, *eb;
+		unsigned long x = strtoul(a, &ea, 10), y = strtoul(b, &eb, 10);
+
+		if (x != y)
+			return x < y;
+		a = *ea == '.' ? ea + 1 : ea;
+		b = *eb == '.' ? eb + 1 : eb;
+	}
+	return 0;
+}
+
+#define VERSION_URL \
+    "https://raw.githubusercontent.com/nivalox/larpguess/refs/heads/master/version.txt"
+
+/* Help only: ask the project's version.txt whether there is a newer release.
+ * Uses curl for at most 2 seconds and says nothing if anything goes wrong.
+ * LARPGUESS_NO_UPDATE_CHECK=1 turns it off. */
+static void
+update_notice(FILE *f)
+{
+	const char *off = getenv("LARPGUESS_NO_UPDATE_CHECK");
+	char path[512], latest[32];
+	char *args[] = { "curl", "-fsSL", "--max-time", "2", "--max-filesize",
+	    "64", "-o", path, VERSION_URL, NULL };
+	size_t n = 0;
+	FILE *in;
+
+	if ((off != NULL && *off != '\0') ||
+	    lg_make_temp(path, sizeof(path), "larpguess-ver") != 0)
+		return;
+	if (lg_spawn_wait("curl", args) == 0 && (in = fopen(path, "rb")) != NULL) {
+		n = fread(latest, 1, sizeof(latest) - 1, in);
+		fclose(in);
+	}
+	remove(path);
+	while (n > 0 && strchr(" \t\r\n", latest[n - 1]) != NULL)
+		n--;
+	latest[n] = '\0';
+	/* it comes from the network: digits and dots only */
+	if (n == 0 || latest[0] < '0' || latest[0] > '9' ||
+	    strspn(latest, "0123456789.") != n)
+		return;
+	if (version_older(VERSION, latest))
+		ui_print(f, "{yel}{b}[!] Your LarpGuess (%s) is outdated: %s is "
+		    "available.{/}\n\n", VERSION, latest);
+}
+
 void
 print_help(FILE *f, const char *progname)
 {
 	const char *prog = lg_basename(progname);
 
+	update_notice(f);
 	ui_banner(f);
 	print_version(f);
 	ui_print(f, "\n{b}{yel}USAGE{/}\n");
@@ -1314,8 +1389,11 @@ print_help(FILE *f, const char *progname)
 	ui_print(f, "  %s {dim}(no arguments in a terminal opens the menu){/}\n", prog);
 
 	ui_print(f, "\n{b}{yel}COMMANDS{/} {dim}(easier aliases, the classic options below still work){/}\n");
-	help_opt(f, "hide <msg> <cover> [out]", "same as -d; <msg> is a file or literal text");
+	help_opt(f, "hide <msg> <cover> [out]", "same as -d; <msg> is a file, literal text or - (stdin)");
 	help_opt(f, "read <image> [out]", "same as -r; prints to the screen without [out]");
+	help_opt(f, "info <file>...", "size, capacity and whether hidden data is visible");
+	help_opt(f, "clean <file>...", "wipe what LarpGuess hid in covers (see CLEANING)");
+	help_opt(f, "fingerprint <key.pub>", "show a public key's fingerprint");
 	help_opt(f, "scan <image>...", "look for a hidden message (uses -k key)");
 	help_opt(f, "", "also: embed/write, extract/reveal/show, check/detect");
 	help_opt(f, "menu | help | version", "same as -M | -h | -V");
@@ -1355,6 +1433,18 @@ print_help(FILE *f, const char *progname)
 	help_opt(f, "keygen <name>", "make <name>.key (secret) and <name>.pub (public)");
 	help_opt(f, "selftest", "run the built-in crypto known-answer tests");
 
+	ui_print(f, "\n{b}{yel}CLEANING AND SAFETY{/}\n");
+	help_opt(f, "--clean <file>...", "wipe what LarpGuess hid, replacing each file");
+	help_opt(f, "-o <out>", "with one file: write the cleaned copy here instead");
+	help_opt(f, "", "images get random low bits; text, audio and video lose the data");
+	help_opt(f, "--strong", "with hide: Argon2id + ChaCha20-Poly1305 (needs 0.7.0 to read;");
+	help_opt(f, "", "images are read back with --strong or --lo)");
+	help_opt(f, "--classic", "with hide and no -k: the old default-key format (OutGuess");
+	help_opt(f, "", "compatible). Without it, no passphrase means --public");
+	help_opt(f, "--dry-run", "with hide: check the message fits, write nothing");
+	help_opt(f, "--wipe", "with hide: read the output back, then overwrite and remove");
+	help_opt(f, "", "the cover (needs -k KEY, --public or --lo)");
+	help_opt(f, "-  (or -d -)", "read the message from standard input");
 	ui_print(f, "\n{b}{yel}TUNING{/}\n");
 	help_opt(f, "-e, --ecc / -E, --ecc2", "error correcting encoding (1st / 2nd)");
 	help_opt(f, "-s, --start <n>", "iteration start (-S, --start2: 2nd)");
@@ -1479,10 +1569,479 @@ join_name(char **argv, int n)
 	return buf;
 }
 
+
+/* ---- --clean, info, --dry-run, --wipe and `-` (stdin) ------------------- */
+
+static const char *
+handler_name(const handler *h)
+{
+	if (h == &jpg_handler)
+		return "JPEG";
+	if (h == &png_handler)
+		return "PNG";
+	return "PNM/PPM";
+}
+
+/* A cover we can't use: say what works, and why this one doesn't when we
+ * know. Exits. */
+static void
+unsupported_format(const char *path)
+{
+	const char *e = strrchr(path, '.');
+	const char *why = NULL;
+
+	if (e != NULL) {
+		e++;
+		if (!strcasecmp(e, "webp"))
+			why = "WebP needs its own codec, which LarpGuess does not include";
+		else if (!strcasecmp(e, "heic") || !strcasecmp(e, "heif") ||
+		    !strcasecmp(e, "avif"))
+			why = "HEIC, HEIF and AVIF need an HEVC or AV1 codec, which LarpGuess "
+			    "does not include";
+		else if (!strcasecmp(e, "gif"))
+			why = "GIF uses a palette, which can't carry the bits LarpGuess needs";
+		else if (!strcasecmp(e, "bmp") || !strcasecmp(e, "tif") ||
+		    !strcasecmp(e, "tiff"))
+			why = "not supported yet; converting it to PNG first will work";
+	}
+	ui_err("can't use '%s': unsupported format\n", path);
+	if (why != NULL)
+		ui_info("%s\n", why);
+	ui_info("supported covers: PNG, JPEG, PPM/PNM (images); TXT, MD (text); "
+	    "MP3, M4A, MP4, M4V, MOV (audio and video)\n");
+	exit(1);
+}
+
+/* `-` as the message: copy standard input into a temporary file */
+static char *
+stdin_message(void)
+{
+	char buf[8192];
+	size_t n;
+	FILE *f;
+
+	if (lg_isatty(STDIN_FILENO))
+		ui_info("reading the message from the terminal; end it with Ctrl-D\n");
+	if (lg_make_temp(tmp_msg_path, sizeof(tmp_msg_path), "larpguess-msg") != 0) {
+		tmp_msg_path[0] = '\0';
+		ui_err("can't create a temporary file for the message: %s\n",
+		    strerror(errno));
+		exit(1);
+	}
+	f = fopen(tmp_msg_path, "wb");
+	if (f == NULL) {
+		ui_err("can't write the temporary message file\n");
+		exit(1);
+	}
+	lg_set_binary(stdin);
+	while ((n = fread(buf, 1, sizeof(buf), stdin)) > 0)
+		if (fwrite(buf, 1, n, f) != n) {
+			ui_err("can't write the temporary message file\n");
+			exit(1);
+		}
+	if (fclose(f) != 0) {
+		ui_err("can't write the temporary message file\n");
+		exit(1);
+	}
+	return tmp_msg_path;
+}
+
+/* move a finished copy over its target; copy the bytes where rename() won't
+ * replace (Windows). The copy is removed only after it is all written. */
+static void
+commit_file(const char *tmp, const char *target)
+{
+	char buf[8192];
+	size_t n;
+	FILE *in, *out;
+	int bad = 0;
+
+	if (rename(tmp, target) == 0)
+		return;
+	in = fopen(tmp, "rb");
+	out = in != NULL ? fopen(target, "wb") : NULL;
+	if (out == NULL) {
+		ui_err("can't replace '%s': %s (the cleaned copy is '%s')\n", target,
+		    strerror(errno), tmp);
+		exit(1);
+	}
+	while ((n = fread(buf, 1, sizeof(buf), in)) > 0)
+		if (fwrite(buf, 1, n, out) != n) {
+			bad = 1;
+			break;
+		}
+	if (ferror(in) || fclose(out) != 0)
+		bad = 1;
+	fclose(in);
+	if (bad) {
+		ui_err("error while replacing '%s'; the cleaned copy is kept in '%s'\n",
+		    target, tmp);
+		exit(1);
+	}
+	remove(tmp);
+}
+
+/* 1 for a symbolic link (never on Windows builds) */
+static int
+is_symlink(const char *path)
+{
+#ifndef _WIN32
+	struct stat st;
+
+	return lstat(path, &st) == 0 && S_ISLNK(st.st_mode);
+#else
+	(void)path;
+	return 0;
+#endif
+}
+
+/* push a file's data to the disk, not just to the OS cache */
+static int
+sync_file(FILE *f)
+{
+	if (fflush(f) != 0)
+		return -1;
+#ifdef _WIN32
+	return _commit(_fileno(f));
+#else
+	return fsync(fileno(f));
+#endif
+}
+
+/* stat a file that --clean or --wipe will destroy data in: it must be a plain
+ * file, or we would follow a link or write to a device. Exits otherwise. */
+static void
+plain_file(const char *what, const char *path, struct stat *st)
+{
+	if (is_symlink(path)) {
+		ui_err("%s refused: '%s' is a symbolic link; name the real file\n",
+		    what, path);
+		exit(1);
+	}
+	if (stat(path, st) != 0) {
+		ui_err("%s: can't open '%s': %s\n", what, path, strerror(errno));
+		exit(1);
+	}
+	if ((st->st_mode & S_IFMT) != S_IFREG) {
+		ui_err("%s refused: '%s' is not a regular file\n", what, path);
+		exit(1);
+	}
+}
+
+/* everything that can be checked about a --clean before anything is written */
+static void
+clean_check(char *in, char *out)
+{
+	struct stat st;
+	int type;
+
+	plain_file("--clean", in, &st);
+	type = blob_type(in);
+	if (type == BLOB_NONE && get_handler(in) == NULL)
+		unsupported_format(in);
+	if (out == NULL) {
+		if (st.st_nlink > 1) {
+			ui_err("--clean refused: '%s' has other hard links, which would "
+			    "keep the data (use -o to write a cleaned copy)\n", in);
+			exit(1);
+		}
+		return;
+	}
+	if (blob_type(out) != type ||
+	    (type == BLOB_NONE && get_handler(out) != get_handler(in))) {
+		ui_err("--clean: -o '%s' must have the same format as '%s'\n", out, in);
+		exit(1);
+	}
+	if (is_symlink(out) || stat(out, &st) == 0)
+		plain_file("--clean", out, &st);
+}
+
+/* --clean: remove what LarpGuess hid in a cover, on purpose. Image carriers
+ * get every bit replaced with random bits. Text, MP3 and MP4 lose the
+ * structure they carry. The new file is built next to the target and moved
+ * over it only when it is complete and on disk. */
+static void
+clean_run(char *in, char *out, char *quality)
+{
+	static char jpeg_default[] = "95";	/* keep more of the picture */
+	const char *target = out != NULL ? out : in;
+	int type = blob_type(in), tries = 0;
+	size_t len = strlen(target) + 32, n = 0, removed = 0;
+	u_char *res = NULL;
+	handler *h = NULL;
+	image *img = NULL;
+	bitmap bm;
+	struct stat st;
+	char *tmp;
+	FILE *f;
+
+	if (type != BLOB_NONE) {
+		u_char *file;
+		int flen;
+		const char *err = NULL;
+
+		mmap_file(in, &file, &flen);
+		res = blob_clean(type, file, (size_t)flen, &n, &removed, &err);
+		munmap_file(file, flen);
+		if (res == NULL) {
+			ui_err("%s: %s\n", in, err);
+			exit(1);
+		}
+		if (removed == 0 && out == NULL) {
+			ui_print(stderr, "{grn}clean:{/} %s had nothing to remove; "
+			    "left untouched\n", in);
+			free(res);
+			return;
+		}
+	} else {
+		h = get_handler(in);
+		f = fopen(in, "rb");
+		if (f == NULL) {
+			ui_err("Can't open input file '%s': %s\n", in, strerror(errno));
+			exit(1);
+		}
+		img = h->read(f);
+		fclose(f);
+		h->init(h == &jpg_handler ?
+		    (quality != NULL ? quality : jpeg_default) : quality);
+		h->get_bitmap(&bm, img, 0);
+		if (bm.bytes <= 0 || lg_random(bm.bitmap, bm.bytes) != 0) {
+			ui_err("can't get random bytes for --clean\n");
+			exit(1);
+		}
+		h->put_bitmap(img, &bm, 0);
+	}
+
+	/* keep the permissions of the file being replaced (or of the source) */
+	if (stat(target, &st) != 0 && stat(in, &st) != 0) {
+		ui_err("can't open '%s': %s\n", in, strerror(errno));
+		exit(1);
+	}
+	tmp = checkedmalloc(len);
+	do {
+		unsigned char r[4];
+
+		if (lg_random(r, sizeof(r)) != 0 || ++tries > 8) {
+			ui_err("can't create a temporary file next to '%s': %s\n",
+			    target, strerror(errno));
+			exit(1);
+		}
+		snprintf(tmp, len, "%s.%02x%02x%02x%02x.lgclean", target,
+		    r[0], r[1], r[2], r[3]);
+	} while ((f = lg_create_private(tmp)) == NULL);
+	cleanup_path = tmp;		/* removed again if we fail */
+
+	if (type != BLOB_NONE) {
+		if (fwrite(res, 1, n, f) != n) {
+			ui_err("can't write '%s': %s\n", tmp, strerror(errno));
+			exit(1);
+		}
+		free(res);
+	} else
+		h->write(f, img);
+	if (ferror(f) || sync_file(f) != 0 || fclose(f) != 0) {
+		ui_err("error while writing '%s': %s\n", tmp, strerror(errno));
+		exit(1);
+	}
+#ifndef _WIN32
+	if (chmod(tmp, st.st_mode & 07777) != 0)
+		ui_warn("could not keep the permissions of '%s'\n", target);
+#endif
+	cleanup_path = NULL;
+	commit_file(tmp, target);
+	free(tmp);
+	if (type == BLOB_TXT)
+		ui_print(stderr, "{grn}cleaned:{/} %s, removed %lu invisible "
+		    "characters\n", target, (unsigned long)removed);
+	else if (type != BLOB_NONE)
+		ui_print(stderr, "{grn}cleaned:{/} %s, %s\n", target,
+		    removed == 0 ? "no LarpGuess data found, copied unchanged" :
+		    type == BLOB_MP3 ? "removed the hidden APE item" :
+		    "removed the free box at the end");
+	else
+		ui_print(stderr, "{grn}cleaned:{/} %s, %d carrier bits randomized "
+		    "(picture re-saved; camera metadata is not kept)\n", target,
+		    bm.bits);
+}
+
+/* info <file>: what kind of cover it is, how much it can carry, and whether
+ * LarpGuess data can be seen without a key (only text, MP3 and MP4 can). */
+static void
+info_run(char *path, char *quality)
+{
+	int type = blob_type(path);
+
+	if (type != BLOB_NONE) {
+		u_char *file, *found;
+		int flen;
+		size_t plen = 0;
+		const char *err = NULL;
+		const char *kind = type == BLOB_TXT ? "text" :
+		    type == BLOB_MP3 ? "MP3" : "MP4 family";
+
+		mmap_file(path, &file, &flen);
+		ui_print(stdout, "{b}cover{/}     %s\n", path);
+		ui_print(stdout, "{b}format{/}    %s, %d bytes\n", kind, flen);
+		found = blob_find(type, file, (size_t)flen, &plen, &err);
+		if (found != NULL) {
+			ui_print(stdout, "{b}hidden{/}    {yel}%lu bytes{/} in the place LarpGuess uses "
+			    "{dim}(encrypted or public){/}\n", (unsigned long)plen);
+			free(found);
+		} else
+			ui_print(stdout, "{b}hidden{/}    none found\n");
+		munmap_file(file, flen);
+		ui_print(stdout, "{b}capacity{/}  up to 65535 bytes per message\n");
+		return;
+	}
+	{
+		handler *h = get_handler(path);
+		FILE *fin;
+		image *img;
+		bitmap bm;
+
+		if (h == NULL)
+			unsupported_format(path);
+		fin = fopen(path, "rb");
+		if (fin == NULL) {
+			ui_err("Can't open input file '%s': %s\n", path, strerror(errno));
+			exit(1);
+		}
+		img = h->read(fin);
+		fclose(fin);
+		if (quality != NULL)
+			h->init(quality);
+		h->get_bitmap(&bm, img, 0);
+		ui_print(stdout, "{b}cover{/}     %s\n", path);
+		ui_print(stdout, "{b}format{/}    %s, %d x %d, %d channel%s\n",
+		    handler_name(h), img->x, img->y, img->depth,
+		    img->depth == 1 ? "" : "s");
+		ui_print(stdout, "{b}capacity{/}  %d carrier bits, at most about %d bytes "
+		    "(less with signatures, --lo or -e)\n", bm.bits, bm.bits / 16);
+		ui_print(stdout, "{b}hidden{/}    not visible without the key "
+		    "{dim}(try: larp scan FILE -k KEY){/}\n");
+	}
+}
+
+/* 1 when both files hold the same bytes */
+static int
+files_equal(const char *a, const char *b)
+{
+	FILE *fa = fopen(a, "rb"), *fb = fopen(b, "rb");
+	unsigned char ba[4096], bb[4096];
+	int same = 0;
+
+	if (fa != NULL && fb != NULL) {
+		for (;;) {
+			size_t na = fread(ba, 1, sizeof(ba), fa);
+			size_t nb = fread(bb, 1, sizeof(bb), fb);
+
+			if (na != nb || memcmp(ba, bb, na) != 0)
+				break;
+			if (na == 0) {
+				same = 1;
+				break;
+			}
+		}
+	}
+	if (fa != NULL)
+		fclose(fa);
+	if (fb != NULL)
+		fclose(fb);
+	return same;
+}
+
+/* Overwrite a file with random bytes, then remove it. */
+static void
+wipe_file(const char *path)
+{
+	FILE *f = fopen(path, "r+b");
+	long size = 0;
+	unsigned char buf[4096];
+	int ok = f != NULL;
+
+	if (ok) {
+		if (fseek(f, 0, SEEK_END) != 0 || (size = ftell(f)) < 0 ||
+		    fseek(f, 0, SEEK_SET) != 0)
+			ok = 0;
+	}
+	while (ok && size > 0) {
+		size_t k = size < (long)sizeof(buf) ? (size_t)size : sizeof(buf);
+
+		if (lg_random(buf, k) != 0 || fwrite(buf, 1, k, f) != k)
+			ok = 0;
+		size -= (long)k;
+	}
+	if (ok && sync_file(f) != 0)
+		ok = 0;
+	if (f != NULL && fclose(f) != 0)
+		ok = 0;
+	if (!ok) {
+		ui_err("can't overwrite '%s': the cover may be partly overwritten; "
+		    "the hidden copy is intact\n", path);
+		exit(1);
+	}
+	if (remove(path) != 0) {
+		ui_err("can't remove '%s': %s (its contents are already overwritten)\n",
+		    path, strerror(errno));
+		exit(1);
+	}
+	ui_print(stderr, "{grn}wiped:{/} %s overwritten and removed\n", path);
+}
+
+/* --wipe: read the new output back with the same key and check it is the
+ * message. Only then is the cover overwritten and removed. A failed check
+ * keeps the cover and exits with an error. */
+static void
+wipe_cover(const char *exe, const char *msgpath, const char *cover,
+    const char *out, const char *key, int dopublic, int dolarp)
+{
+	char scratch[512];
+	char *child[8];
+	int n = 0, rc;
+
+	if (lg_make_temp(scratch, sizeof(scratch), "larpguess-verify") != 0) {
+		ui_err("can't create a temporary file: %s\n", strerror(errno));
+		exit(1);
+	}
+	child[n++] = (char *)exe;
+	child[n++] = "-r";
+	if (dopublic)
+		child[n++] = "--public";
+	if (dolarp)
+		child[n++] = "--larponly";
+	child[n++] = "--";		/* a file name may start with '-' */
+	child[n++] = (char *)out;
+	child[n++] = scratch;
+	child[n] = NULL;
+	{
+		FILE *f = fopen(out, "r+b");
+
+		/* the only other copy must be on disk before the cover goes */
+		if (f == NULL || sync_file(f) != 0 || fclose(f) != 0) {
+			ui_err("--wipe: can't flush %s to disk, so %s was kept\n",
+			    out, cover);
+			exit(1);
+		}
+	}
+	ui_print(stderr, "{cyn}Verifying:{/} reading %s back\n", out);
+	if (!dopublic)
+		lg_setenv("LARPGUESS_KEY", key);	/* the key the message was hidden with */
+	rc = lg_spawn_wait(exe, child);
+	if (rc != 0 || !files_equal(msgpath, scratch)) {
+		remove(scratch);
+		ui_err("--wipe: %s did not read back as the message, so %s was kept\n",
+		    out, cover);
+		exit(1);
+	}
+	remove(scratch);
+	wipe_file(cover);
+}
+
 /* hide into / read from a text, audio or video file */
 static void
 blob_run(int type, char **argv, int argc, const char *datafile,
-    const char *key, const char *verify_path, int dopublic, int sealed_only)
+    const char *key, const char *verify_path, int dopublic, int sealed_only,
+    int dryrun)
 {
 	u_char *file, *out;
 	const char *err = NULL;
@@ -1515,6 +2074,13 @@ blob_run(int type, char **argv, int argc, const char *datafile,
 	if (out == NULL) {
 		ui_err("%s: %s\n", argv[0], err);
 		exit(1);
+	}
+
+	if (dryrun) {
+		free(out);
+		ui_print(stderr, "{grn}dry run:{/} the message fits; nothing was "
+		    "written\n");
+		return;
 	}
 
 	if (datafile == NULL) {
@@ -1599,6 +2165,10 @@ main(int argc, char **argv)
 	char *keygen_name = NULL;
 	int dosig = 0, dopublic = 0, key_given = 0, public_ok = 0;
 	int dolarp = 0, larp_ok = 0;
+	int doinfo = 0, doclean = 0, dryrun = 0, dowipe = 0, dostrong = 0, doclassic = 0;
+	char *clean_out = NULL;
+	const char *wipe_msg = NULL;	/* the message file as typed, before framing */
+	const char *wipe_key = NULL;	/* the passphrase as typed, before key derivation */
 	lgo_keys lk;
 	int scan_saved_fd = -1;
 	char **orig_argv;
@@ -1650,13 +2220,35 @@ main(int argc, char **argv)
 		case VERB_SELFTEST: {
 			int bad = lgs_selftest();
 
+			if (!bad && lg_strong_selftest() != 0)
+				bad = -2;
+
 			if (bad) {
 				ui_err("crypto self-test FAILED (%d)\n", bad);
 				exit(1);
 			}
-			ui_print(stdout, "{grn}crypto self-test passed{/} {dim}(SHA-512, Ed25519 RFC 8032){/}\n");
+			ui_print(stdout, "{grn}crypto self-test passed{/} {dim}(SHA-512, Ed25519, Argon2id, ChaCha20-Poly1305){/}\n");
 			exit(0);
 		}
+		case VERB_FINGERPRINT: {
+			unsigned char pub[ED_PUBLEN];
+			char fp[128];
+
+			if (argc != 2 || lgs_load_public(argv[1], pub) != 0) {
+				ui_err("usage: %s fingerprint <key.pub> (a LarpGuess "
+				    "public key file)\n", progname);
+				exit(1);
+			}
+			lgs_fingerprint(pub, fp, sizeof(fp));
+			printf("%s\n", fp);
+			exit(0);
+		}
+		case VERB_INFO:
+			doinfo = 1;
+			break;
+		case VERB_CLEAN:
+			doclean = 1;
+			break;
 		case VERB_KEYGEN:
 			if (argc >= 2)
 				keygen_name = argv[1];
@@ -1670,7 +2262,7 @@ main(int argc, char **argv)
 	atexit(at_exit_cleanup);
 
 	/* read command line arguments */
-	while ((ch = getopt_long(argc, argv, "hVMeErmftp:s:S:i:I:k:d:D:K:x:F:",
+	while ((ch = getopt_long(argc, argv, "hVMeErmftp:s:S:i:I:k:d:D:K:x:F:o:",
 	    longopts, NULL)) != -1)
 		switch (ch) {
 		case 'h':
@@ -1714,6 +2306,25 @@ main(int argc, char **argv)
 			break;
 		case OPT_LARPONLY:
 			dolarp = 1;
+			break;
+		case 'o':
+			clean_out = optarg;
+			break;
+		case OPT_CLEAN:
+			doclean = 1;
+			break;
+		case OPT_DRYRUN:
+			dryrun = 1;
+			break;
+		case OPT_STRONG:	/* a --larponly variant */
+			dostrong = 1;
+			dolarp = 1;
+			break;
+		case OPT_CLASSIC:
+			doclassic = 1;
+			break;
+		case OPT_WIPE:
+			dowipe = 1;
 			break;
 		case OPT_NOFOIL:
 			foil = 0;
@@ -1778,6 +2389,9 @@ main(int argc, char **argv)
 			exit(1);
 		}
 
+	if (data != NULL && strcmp((char *)data, "-") == 0)
+		data = (u_char *)stdin_message();
+
 	if (dohelp) {
 		print_help(stdout, progname);
 		exit(0);
@@ -1808,6 +2422,41 @@ main(int argc, char **argv)
 	argc -= optind;
 	argv += optind;
 
+	if (clean_out != NULL && !doclean) {
+		ui_err("-o only applies to clean\n");
+		exit(1);
+	}
+	if (doinfo || doclean) {
+		int i;
+
+		if (doinfo && doclean) {
+			ui_err("use either info or --clean, not both\n");
+			exit(1);
+		}
+		/* `hide a.png b.png --clean` must not clean (and replace) anything */
+		if ((verb != VERB_NONE && verb != VERB_INFO && verb != VERB_CLEAN) ||
+		    doretrieve || data != NULL || dosig || sign_path != NULL ||
+		    dryrun || dowipe) {
+			ui_err("%s can't be combined with hide, read or signing options\n",
+			    doinfo ? "info" : "--clean");
+			exit(1);
+		}
+		if (argc < 1 || (clean_out != NULL && argc != 1)) {
+			ui_err("usage: %s %s\n", progname, doinfo ? "info <file>..." :
+			    "clean <file>...   or   clean <file> -o <output>");
+			exit(1);
+		}
+		if (doclean)
+			for (i = 0; i < argc; i++)	/* check all before touching any */
+				clean_check(argv[i], clean_out);
+		for (i = 0; i < argc; i++)
+			if (doinfo)
+				info_run(argv[i], param);
+			else
+				clean_run(argv[i], clean_out, param);
+		exit(0);
+	}
+
 	{
 		/* hide <message> <cover words...>, or read <file words...> */
 		int skip = (verb == VERB_HIDE && data == NULL) ? 1 : 0;
@@ -1831,9 +2480,11 @@ main(int argc, char **argv)
 
 		if (data == NULL && !stamp_only && argc >= 2 && argc <= 3) {
 			/* hide <message|text> <cover> [out] */
-			FILE *probe = fopen(argv[0], "rb");
+			FILE *probe;
 
-			if (probe != NULL) {
+			if (strcmp(argv[0], "-") == 0)
+				data = (u_char *)stdin_message();
+			else if ((probe = fopen(argv[0], "rb")) != NULL) {
 				fclose(probe);
 				data = (u_char *)argv[0];
 			} else
@@ -1873,6 +2524,86 @@ main(int argc, char **argv)
 		    "it cannot be combined with %s\n",
 		    key_given ? "-k" : (key2 != NULL ? "-K" : "-D"));
 		exit(1);
+	}
+
+	/* No passphrase: hide a public message, unless an option needs the
+	 * older default-key format or --classic asks for it. */
+	if (!doretrieve && (data != NULL || dosig || sign_path != NULL) &&
+	    !dopublic && !key_given && !(envkey != NULL && *envkey != '\0')) {
+		if (dostrong) {
+			ui_err("--strong needs a passphrase (-k)\n");
+			exit(1);
+		}
+		if (!doclassic && !dolarp && key2 == NULL && data2 == NULL &&
+		    cfg1.siter == 0 && cfg1.siterstart == 0) {
+			struct stat st;
+
+			/* the public frame would hide the fact that there is
+			 * nothing to say */
+			if (data != NULL && stat((char *)data, &st) == 0 &&
+			    st.st_size == 0 && !dosig && sign_path == NULL) {
+				ui_err("the message is empty\n");
+				exit(1);
+			}
+			dopublic = 1;
+			ui_warn("no passphrase: hiding a public message that anyone "
+			    "with LarpGuess can read (-k KEY encrypts it)\n");
+		} else
+			ui_warn("no passphrase: the built-in default key is used, "
+			    "so anyone with LarpGuess can read this (use -k)\n");
+	}
+	if (doclassic && dopublic) {
+		ui_err("--classic and --public can't be combined\n");
+		exit(1);
+	}
+	wipe_msg = (const char *)data;
+	wipe_key = key;
+	if (dryrun && (doretrieve || data == NULL)) {
+		ui_err("--dry-run applies to hide only\n");
+		exit(1);
+	}
+	if (dowipe) {
+		if (doretrieve || data == NULL || argc != 2 || dryrun) {
+			ui_err("--wipe needs: %s hide <message> <cover> <output> "
+			    "--wipe -k KEY\n", progname);
+			exit(1);
+		}
+		if (!key_given && !(envkey != NULL && *envkey != '\0') &&
+		    !dopublic && !dolarp) {
+			ui_err("--wipe needs -k KEY, --public or --lo, so the output "
+			    "can be read back before the original is destroyed\n");
+			exit(1);
+		}
+		if (same_file(argv[0], argv[1])) {
+			ui_err("--wipe refused: the cover and the output are the same "
+			    "file\n");
+			exit(1);
+		}
+		{
+			struct stat st;
+
+			plain_file("--wipe", argv[0], &st);
+			if (st.st_nlink > 1) {
+				ui_err("--wipe refused: '%s' has other hard links, which "
+				    "would be overwritten too\n", argv[0]);
+				exit(1);
+			}
+			if (is_symlink(argv[1]) || stat(argv[1], &st) == 0)
+				plain_file("--wipe", argv[1], &st);
+			if (same_file(wipe_msg, argv[1])) {
+				ui_err("--wipe refused: the output would replace the "
+				    "message file\n");
+				exit(1);
+			}
+		}
+		if (data2 != NULL || key2 != NULL || doerror || doerror2 || mark ||
+		    dosig || sign_path != NULL || verify_path != NULL ||
+		    param != NULL || derive != 0 || cfg1.siter != 0 ||
+		    cfg1.siterstart != 0) {
+			ui_err("--wipe can't be combined with -D, -K, -e, -E, -m, -p, -x, "
+			    "-i, -s, --signature, --sign or --verify\n");
+			exit(1);
+		}
 	}
 
 	if (argc >= 1 && !doscan && blob_type(argv[0])) {
@@ -1958,7 +2689,9 @@ main(int argc, char **argv)
 
 		lgo_derive(key, &lk);
 		mmap_file((char *)data, &mapped, &mlen);
-		sealed = lgo_seal(&lk, mapped, (size_t)mlen, &slen, &err);
+		sealed = dostrong ?
+		    lgo_seal_strong(&lk, mapped, (size_t)mlen, &slen, &err) :
+		    lgo_seal(&lk, mapped, (size_t)mlen, &slen, &err);
 		munmap_file(mapped, mlen);
 		if (sealed == NULL) {
 			ui_err("%s\n", err);
@@ -2108,21 +2841,22 @@ main(int argc, char **argv)
 		blob_run(blob_type(argv[0]), argv, argc,
 		    doretrieve ? NULL : (const char *)data, key, verify_path,
 		    dopublic, !dopublic && (dolarp || key_given ||
-		    (envkey != NULL && *envkey != '\0')));
+		    (envkey != NULL && *envkey != '\0')), dryrun);
+		if (dowipe)
+			wipe_cover(lg_self_path(progname), wipe_msg, argv[0],
+			    argv[1], wipe_key, dopublic, dolarp);
 		return 0;
 	}
 
 	if (argc >= 1) {
 		srch = get_handler(argv[0]);
 		if (srch == NULL) {
-			ui_err("Unknown data type of %s\n", argv[0]);
-			exit (1);
+			unsupported_format(argv[0]);
 		}
 		if (!doretrieve) {
 			dsth = get_handler(argv[1]);
 			if (dsth == NULL) {
-				ui_err("Unknown data type of %s\n", argv[1]);
-				exit (1);
+				unsupported_format(argv[1]);
 			}
 		}
 		fin = fopen(argv[0], "rb");
@@ -2314,6 +3048,11 @@ main(int argc, char **argv)
 		ui_print(stderr, "{grn}{b}Total bits changed:{/} %d (change %d + bias %d)\n",
 			cumres.changed + cumres.bias,
 			cumres.changed, cumres.bias);
+		if (dryrun) {
+			ui_print(stderr, "{grn}dry run:{/} the message fits; nothing "
+			    "was written\n");
+			exit(0);
+		}
 		fprintf(stderr, "Storing bitmap into data...\n");
 		dsth->put_bitmap (image, &bitmap, cfg1.flags);
 
@@ -2434,6 +3173,11 @@ main(int argc, char **argv)
 
 	free_pnm(image);
 
+	if (dowipe && !doretrieve && data != NULL && outpath != NULL)
+		cleanup_path = NULL;	/* never delete the hidden copy from here on */
+	if (dowipe && !doretrieve && data != NULL && outpath != NULL)
+		wipe_cover(lg_self_path(progname), wipe_msg, argv[0],
+		    outpath, wipe_key, dopublic, dolarp);
 	cleanup_path = NULL;	/* success: keep the output file */
 	lgo_wipe(&lk);
 	return 0;

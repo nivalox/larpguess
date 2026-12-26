@@ -24,7 +24,7 @@ larpguess_SOURCES = larpguess.c larpguess.h \
     carriers/pnm.c carriers/pnm.h \
     crypto/arc.c crypto/arc.h \
     crypto/ed25519.c crypto/ed25519.h \
-    crypto/larp.c crypto/larp.h \
+    crypto/larp.c crypto/larp.h crypto/strong.c crypto/strong.h \
     crypto/sig.c crypto/sig.h \
     stego/golay.c stego/golay.h \
     stego/iterator.c stego/iterator.h \

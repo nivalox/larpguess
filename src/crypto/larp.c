@@ -6,10 +6,18 @@
 #include "ed25519.h"		/* lg_sha512 */
 #include "sig.h"		/* LGS_MAXTOTAL */
 #include "compat.h"		/* lg_random */
+#include "strong.h"
 
 #define LGO_DOMAIN	"larpguess-only-v1"
 #define LGO_ROUNDS	100000
 #define LGO_BLOCKS	(1UL << 18)	/* 64 bytes each: 16 MiB */
+
+/* --strong. These are part of the format: changing one needs a new label. */
+#define STRONG_LABEL	"larpguess-strong-v1"
+#define STRONG_T	3
+#define STRONG_KIB	65536
+#define STRONG_TAGLEN	16
+#define STRONG_OVERHEAD	(LGO_SALTLEN + STRONG_TAGLEN)
 
 static void
 wipe(void *p, size_t n)
@@ -162,6 +170,66 @@ lgo_seal(const lgo_keys *k, const unsigned char *msg, size_t len,
 	return out;
 }
 
+/* key (32) and nonce (12) for one --strong message; the salt is random, so
+ * the pair is never reused */
+static int
+strong_key(const lgo_keys *k, const unsigned char *salt, unsigned char km[44])
+{
+	if (lg_argon2id(km, 44, k->enc, sizeof(k->enc), salt, LGO_SALTLEN,
+	    STRONG_T, STRONG_KIB) == 0)
+		return 0;
+	fprintf(stderr, "larpguess: not enough memory (64 MiB) for a "
+	    "--strong payload\n");
+	return -1;
+}
+
+unsigned char *
+lgo_seal_strong(const lgo_keys *k, const unsigned char *msg, size_t len,
+    size_t *outlen, const char **err)
+{
+	unsigned char *out, km[44];
+
+	if (len > LGS_MAXTOTAL - STRONG_OVERHEAD) {
+		*err = "message too large for --strong";
+		return NULL;
+	}
+	out = malloc(len + STRONG_OVERHEAD);
+	if (out == NULL || lg_random(out, LGO_SALTLEN) != 0 ||
+	    strong_key(k, out, km) != 0) {
+		free(out);
+		*err = "out of memory, or no random numbers available";
+		return NULL;
+	}
+	memcpy(out + LGO_SALTLEN, msg, len);
+	lg_aead_seal(km, km + 32, STRONG_LABEL, sizeof(STRONG_LABEL) - 1,
+	    out + LGO_SALTLEN, len, out + LGO_SALTLEN + len);
+	wipe(km, sizeof(km));
+	*outlen = len + STRONG_OVERHEAD;
+	return out;
+}
+
+static int
+open_strong(const lgo_keys *k, unsigned char *data, size_t len, size_t *msglen)
+{
+	unsigned char km[44];
+	size_t n;
+	int rc;
+
+	if (len < STRONG_OVERHEAD)
+		return -1;
+	n = len - STRONG_OVERHEAD;
+	if (strong_key(k, data, km) != 0)
+		return -1;
+	rc = lg_aead_open(km, km + 32, STRONG_LABEL, sizeof(STRONG_LABEL) - 1,
+	    data + LGO_SALTLEN, n, data + LGO_SALTLEN + n);
+	wipe(km, sizeof(km));
+	if (rc != 0)
+		return -1;
+	memmove(data, data + LGO_SALTLEN, n);
+	*msglen = n;
+	return 0;
+}
+
 static int
 check_tag(const lgo_keys *k, const unsigned char *data, size_t n)
 {
@@ -180,8 +248,8 @@ lgo_open(const lgo_keys *k, unsigned char *data, size_t len, size_t *msglen)
 	lgo_keys m;
 	size_t n;
 
-	if (len < LGO_OVERHEAD)
-		return -1;
+	if (len < LGO_OVERHEAD)	/* too short for the older format */
+		return open_strong(k, data, len, msglen);
 	n = len - LGO_OVERHEAD;
 	salted(k, data, &m);
 	if (check_tag(&m, data, n) != 0) {
@@ -189,7 +257,7 @@ lgo_open(const lgo_keys *k, unsigned char *data, size_t len, size_t *msglen)
 		m = *k;
 		if (check_tag(&m, data, n) != 0) {
 			lgo_wipe(&m);
-			return -1;
+			return open_strong(k, data, len, msglen);
 		}
 	}
 	crypt_stream(&m, data, data + LGO_SALTLEN, n);
