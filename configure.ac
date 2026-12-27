@@ -61,5 +61,5 @@ fi
 AM_CONDITIONAL([ERRMISS], [test x$ERRMISS = xtrue])
 
 AC_CONFIG_FILES([Makefile src/Makefile tests/Makefile
-                 man/larpguess.1 man/seek_script.1])
+                 extras/man/larpguess.1 extras/man/seek_script.1])
 AC_OUTPUT

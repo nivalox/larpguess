@@ -11,21 +11,21 @@ CONFIGURE_DEPENDENCIES = $(top_srcdir)/version.txt
 
 SUBDIRS = src tests
 
-man_MANS = man/larpguess.1 man/seek_script.1
+man_MANS = extras/man/larpguess.1 extras/man/seek_script.1
 
-# shell completions for larpguess and larp (see info/DOCUMENTATION.md)
+# shell completions for larpguess and larp (see docs/DOCUMENTATION.md)
 bashcompdir = $(datadir)/bash-completion/completions
-dist_bashcomp_DATA = completions/larpguess completions/larp
+dist_bashcomp_DATA = extras/completions/larpguess extras/completions/larp
 zshcompdir = $(datadir)/zsh/site-functions
-dist_zshcomp_DATA = completions/_larpguess
+dist_zshcomp_DATA = extras/completions/_larpguess
 fishcompdir = $(datadir)/fish/vendor_completions.d
-dist_fishcomp_DATA = completions/larpguess.fish
+dist_fishcomp_DATA = extras/completions/larpguess.fish
 
-EXTRA_DIST = assets/icon.png assets/larpmas.png scripts/package.sh scripts/install.sh LICENSE.outguess version.txt info/CHANGELOG.md info/THREAT-MODEL.md info/CONTRIBUTING.md info/DOCUMENTATION.md windows/build-windows.cmd \
+EXTRA_DIST = docs/assets/icon.png docs/assets/larpmas.png scripts/package.sh scripts/install.sh LICENSE.outguess version.txt docs/CHANGELOG.md docs/THREAT-MODEL.md docs/REFACTOR.md .editorconfig docs/CONTRIBUTING.md docs/DOCUMENTATION.md windows/build-windows.cmd \
              windows/config.h windows/run-tests.cmd \
-             docs/RELEASING.md docs/LICENSE.golay docs/README.jpeg-diff \
-             docs/STIRMARK-README man/larpguess.txt man/seek_script.txt \
-             man/create-man.sh
+             docs/RELEASING.md docs/vendor/LICENSE.golay docs/vendor/README.jpeg-diff \
+             docs/vendor/STIRMARK-README extras/man/larpguess.txt extras/man/seek_script.txt \
+             extras/man/create-man.sh
 
 distclean-local:
 	rm -f setup.log .larpguess-prefix

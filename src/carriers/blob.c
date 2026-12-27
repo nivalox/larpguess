@@ -180,6 +180,10 @@ blob_hide(int type, const unsigned char *c, size_t clen,
 	unsigned char *out, *p;
 	size_t end, last;
 
+	if (clen == 0)		/* an empty file maps to NULL */
+		c = (const unsigned char *)"";
+	if (plen == 0)		/* an empty file maps to NULL */
+		pay = (const unsigned char *)"";
 	if (type == BLOB_TXT)
 		return txt_hide(c, clen, pay, plen, outlen, err);
 
@@ -237,6 +241,8 @@ blob_find(int type, const unsigned char *d, size_t len, size_t *plen,
 	unsigned char *out;
 	size_t i, n = 0, last, end;
 
+	if (len == 0)		/* an empty file maps to NULL */
+		d = (const unsigned char *)"";
 	if (type == BLOB_TXT) {
 		out = calloc(len / 12 + 1, 1);
 		if (out == NULL)
@@ -305,6 +311,8 @@ blob_clean(int type, const unsigned char *c, size_t clen, size_t *outlen,
 	unsigned char *out;
 	size_t i, o = 0, n = 0;
 
+	if (clen == 0)		/* an empty file maps to NULL */
+		c = (const unsigned char *)"";
 	*removed = 0;
 	out = malloc(clen + 1);
 	if (out == NULL)

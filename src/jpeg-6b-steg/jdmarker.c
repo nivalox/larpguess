@@ -461,15 +461,16 @@ get_dht (j_decompress_ptr cinfo)
 
     length -= count;
 
-    if (index & 0x10) {		/* AC table definition */
-      index -= 0x10;
-      htblptr = &cinfo->ac_huff_tbl_ptrs[index];
-    } else {			/* DC table definition */
-      htblptr = &cinfo->dc_huff_tbl_ptrs[index];
-    }
-
+    /* LarpGuess: check the table number before it is used as an index */
+    i = index & 0x10;		/* non-zero: AC table definition */
+    index &= ~0x10;
     if (index < 0 || index >= NUM_HUFF_TBLS)
       ERREXIT1(cinfo, JERR_DHT_INDEX, index);
+
+    if (i)
+      htblptr = &cinfo->ac_huff_tbl_ptrs[index];
+    else
+      htblptr = &cinfo->dc_huff_tbl_ptrs[index];
 
     if (*htblptr == NULL)
       *htblptr = jpeg_alloc_huff_table((j_common_ptr) cinfo);

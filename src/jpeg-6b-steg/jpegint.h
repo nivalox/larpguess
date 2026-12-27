@@ -11,6 +11,10 @@
  */
 
 
+/* LarpGuess: shifting a negative number left is undefined in C. Shift as
+ * unsigned instead, which gives the same bits (as libjpeg-turbo does). */
+#define LEFT_SHIFT(a, b)  ((INT32) ((unsigned long) (a) << (b)))
+
 /* Declarations for both compression & decompression */
 
 typedef enum {			/* Operating modes for buffer controllers */

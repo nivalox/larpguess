@@ -1,0 +1,20 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+
+[*.{c,h}]
+indent_style = tab
+indent_size = 8
+
+[*.{sh,am}]
+indent_style = tab
+
+[*.{cmd,iss}]
+end_of_line = crlf
+
+[src/jpeg-6b-steg/**]
+indent_style = unset
+insert_final_newline = unset

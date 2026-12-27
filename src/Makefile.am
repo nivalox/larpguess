@@ -11,24 +11,42 @@
 	$(MAKE) -C ./jpeg-6b-steg -f makefile.ansi 'CC=$(CC)' 'CFLAGS=-O2 -DHAVE_STDC_HEADERS' libjpeg.a
 
 AM_CPPFLAGS = -I$(srcdir) -I$(srcdir)/carriers -I$(srcdir)/crypto \
-              -I$(srcdir)/stego -I$(srcdir)/util
+              -I$(srcdir)/core -I$(srcdir)/util
 
 bin_PROGRAMS = larpguess larpguess-histogram
 
 larpguess_DEPENDENCIES = ./jpeg-6b-steg/libjpeg.a
 
-larpguess_SOURCES = larpguess.c larpguess.h \
+larpguess_SOURCES = larpguess.c larpguess.h app.h \
     carriers/blob.c carriers/blob.h \
     carriers/jpg.c carriers/jpg.h \
     carriers/png.c carriers/png.h \
     carriers/pnm.c carriers/pnm.h \
+    cli/args.c cli/args.h \
+    cli/cmd_blob.c cli/cmd_blob.h \
+    cli/cmd_clean.c cli/cmd_clean.h \
+    cli/cmd_info.c cli/cmd_info.h \
+    cli/cmd_keys.c cli/cmd_keys.h \
+    cli/cmd_wipe.c cli/cmd_wipe.h \
+    cli/help.c cli/help.h \
+    cli/menu.c \
+    cli/options.c cli/options.h \
+    cli/update.c cli/update.h \
+    core/datacodec.c core/datacodec.h \
+    core/embed.c core/embed.h \
+    core/extract.c core/extract.h \
+    core/golay.c core/golay.h \
+    core/handlers.c core/handlers.h \
+    core/iterator.c core/iterator.h \
+    core/memory.c core/memory.h \
+    core/payload.c core/payload.h \
     crypto/arc.c crypto/arc.h \
     crypto/ed25519.c crypto/ed25519.h \
-    crypto/larp.c crypto/larp.h crypto/strong.c crypto/strong.h \
+    crypto/larp.c crypto/larp.h \
     crypto/sig.c crypto/sig.h \
-    stego/golay.c stego/golay.h \
-    stego/iterator.c stego/iterator.h \
+    crypto/strong.c crypto/strong.h \
     util/compat.c util/compat.h \
+    util/files.c util/files.h \
     util/ui.c util/ui.h
 
 if MD5MISS
@@ -44,8 +62,8 @@ larpguess_LDADD = jpeg-6b-steg/libjpeg.a -lm
 larpguess_histogram_SOURCES = tools/histogram.c
 
 # Only used for compilers without getopt_long (MSVC); see windows/
-EXTRA_DIST = util/getopt_compat.c util/getopt_compat.h util/err.c util/err.h \
-             crypto/md5.c crypto/md5.h stego/fourier.c stego/fourier.h
+EXTRA_DIST = README.md util/getopt_compat.c util/getopt_compat.h util/err.c util/err.h \
+             crypto/md5.c crypto/md5.h core/fourier.c core/fourier.h
 
 # Install seek_script
 dist_bin_SCRIPTS = tools/seek_script

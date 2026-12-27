@@ -57,13 +57,13 @@ if not defined VER (
 )
 > build\version.h echo #define VERSION "%VER%"
 
-set "SRC=src\larpguess.c src\crypto\arc.c src\stego\golay.c src\stego\iterator.c src\crypto\md5.c src\carriers\pnm.c src\carriers\png.c src\carriers\jpg.c src\carriers\blob.c src\util\ui.c src\util\compat.c src\crypto\ed25519.c src\crypto\sig.c src\crypto\larp.c src\crypto\strong.c"
+set "SRC=src\larpguess.c src\carriers\blob.c src\carriers\jpg.c src\carriers\png.c src\carriers\pnm.c src\cli\args.c src\cli\cmd_blob.c src\cli\cmd_clean.c src\cli\cmd_info.c src\cli\cmd_keys.c src\cli\cmd_wipe.c src\cli\help.c src\cli\menu.c src\cli\options.c src\cli\update.c src\core\datacodec.c src\core\embed.c src\core\extract.c src\core\golay.c src\core\handlers.c src\core\iterator.c src\core\memory.c src\core\payload.c src\crypto\arc.c src\crypto\ed25519.c src\crypto\larp.c src\crypto\md5.c src\crypto\sig.c src\crypto\strong.c src\util\compat.c src\util\files.c src\util\ui.c"
 set "JPEG=%JD%\jcapimin.c %JD%\jcapistd.c %JD%\jccoefct.c %JD%\jccolor.c %JD%\jcdctmgr.c %JD%\jchuff.c %JD%\jcinit.c %JD%\jcmainct.c %JD%\jcmarker.c %JD%\jcmaster.c %JD%\jcomapi.c %JD%\jcparam.c %JD%\jcphuff.c %JD%\jcprepct.c %JD%\jcsample.c %JD%\jctrans.c"
 set "JPEG=%JPEG% %JD%\jdapimin.c %JD%\jdapistd.c %JD%\jdatadst.c %JD%\jdatasrc.c %JD%\jdcoefct.c %JD%\jdcolor.c %JD%\jddctmgr.c %JD%\jdhuff.c %JD%\jdinput.c %JD%\jdmainct.c %JD%\jdmarker.c %JD%\jdmaster.c %JD%\jdmerge.c %JD%\jdphuff.c %JD%\jdpostct.c %JD%\jdsample.c %JD%\jdtrans.c"
 set "JPEG=%JPEG% %JD%\jerror.c %JD%\jfdctflt.c %JD%\jfdctfst.c %JD%\jfdctint.c %JD%\jidctflt.c %JD%\jidctfst.c %JD%\jidctint.c %JD%\jidctred.c %JD%\jmemmgr.c %JD%\jmemnobs.c %JD%\jquant1.c %JD%\jquant2.c %JD%\jutils.c"
 
 set "DEFS=-DHAVE_CONFIG_H -DHAVE_STDC_HEADERS -D_CRT_SECURE_NO_WARNINGS -D_CRT_NONSTDC_NO_WARNINGS"
-set "INCS=-Ibuild -Iwindows -Isrc -Isrc\carriers -Isrc\crypto -Isrc\stego -Isrc\util -I%JD%"
+set "INCS=-Ibuild -Iwindows -Isrc -Isrc\carriers -Isrc\crypto -Isrc\core -Isrc\util -I%JD%"
 
 echo Building LarpGuess %VER% (build\larpguess.exe) with %CC% ...
 

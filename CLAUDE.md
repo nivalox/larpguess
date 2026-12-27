@@ -44,42 +44,36 @@ still works.
 
 | Path | Purpose |
 | --- | --- |
-| `src/larpguess.c/.h` | `main`, option parsing, embed/retrieve logic (`do_embed`, `steg_embed`, `steg_retrieve`, ECC encode/decode) |
-| `src/util/ui.c/.h` | Colors, status lines, interactive menu (fork addition) |
-| `src/carriers/jpg.c/.h` | JPEG carrier handler (DCT coefficients, statistics preservation) |
-| `src/carriers/pnm.c/.h` | PNM/PPM carrier handler |
-| `src/carriers/png.c/.h` | PNG carrier handler; self-contained inflate/deflate, reuses the PNM bit functions |
-| `src/carriers/blob.c/.h` | txt/md (zero-width characters), mp3 (APEv2 item), mp4/m4a/m4v/mov (`free` box); payload stored whole, driven by `blob_run` |
-| `src/crypto/larp.c/.h` | `--larponly`: passphrase-derived placement key, encryption and HMAC-SHA512 tag; 48 bytes overhead |
-| `src/crypto/sig.c/.h`, `src/crypto/ed25519.c/.h` | hidden stamp + Ed25519 signature trailer appended to the message before embedding (`LGS1` magic at the end; absent unless --signature/--sign is used); self-contained SHA-512/Ed25519, verified against RFC 8032 by `larpguess selftest` and against Python `cryptography`. Also the `--public` frame (`LGP1` + payload + CRC-32): `lgs_pub_wrap/unwrap` |
-| `src/util/compat.c/.h` | all POSIX/Windows differences (`lg_*`); `windows.h` is only included here because it clashes with libjpeg's `boolean`/`INT32` |
-| `windows/build-windows.cmd`, `windows/` | native Windows build and tests (no autotools); needs `LARP_NEED_GETOPT` only for MSVC |
-| `src/stego/iterator.c/.h` | Seeded bit iterator that picks which bits to modify |
-| `src/crypto/arc.c/.h` | ARC4 keystream, key derivation via MD5 |
-| `src/stego/golay.c/.h` | Golay error-correcting code |
-| `src/crypto/md5.c/.h`, `src/util/err.c/.h` | Compiled only if the system lacks `MD5Update` / `warnx` |
-| `src/tools/histogram.c` | `larpguess-histogram` helper |
-| `src/tools/seek_script` | Shell helper installed as `seek_script` |
-| `setup.sh` | Build/test/install helper (see above) |
-| `scripts/package.sh`, `scripts/install.sh` | Precompiled Linux/Termux tarballs and their installer |
-| `windows/installer.iss` | Inno Setup installer (per user, adds `larp` and PATH) |
-| `.github/workflows/build.yml` | Windows tests and release packages, kept 14 days |
-| `vercel.json` | Serves `website/` |
-| `src/jpeg-6b-steg/` | Vendored, patched IJG libjpeg 6b |
-| `website/` | Static site, see Website below |
-| `assets/` | Official icon |
-| `man/` | Man pages (`create-man.sh` regenerates them from the `.txt` sources) |
+| `src/larpguess.c` | `main`: option loop, argument checks, hide/read/scan of images. Still large; see `docs/REFACTOR.md` |
+| `src/app.h` | Internal header: system includes and every `cli/`, `core/` and `util/files` header |
+| `src/cli/` | `options` (long options, command words), `help`, `update` (version check), `args` (spaced file names), `menu`, and `cmd_blob`, `cmd_clean`, `cmd_info`, `cmd_keys`, `cmd_wipe` |
+| `src/core/` | `embed`, `extract`, `datacodec` (ARC4/Golay coding), `payload` (public, sealed, signatures), `handlers`, `memory`, `iterator`, `golay`, `fourier` |
+| `src/carriers/` | `pnm`, `jpg`, `png` (own inflate/deflate), `blob` (txt/md zero-width characters, mp3 APEv2 item, mp4-family `free` box) |
+| `src/crypto/` | `arc`, `md5` (classic format), `larp` (`--lo`, and sealing for `--strong`), `strong` (Argon2id, ChaCha20-Poly1305), `sig`, `ed25519` |
+| `src/util/` | `compat` (all POSIX/Windows differences; the only place for `windows.h`), `ui` (colors, prompts, banner), `files` (mapping, temp files, safe output), `err`, `getopt_compat` |
+| `src/tools/`, `src/jpeg-6b-steg/` | Helper programs; vendored, patched IJG libjpeg 6b |
+| `tests/` | `make check`. `compat/` holds files made by 0.6.8.5 and 0.7.0 |
+| `docs/` | Documentation, changelog, threat model, refactor plan; `assets/` icons; `vendor/` third-party notes and licences |
+| `extras/man/`, `extras/completions/` | Man pages (`create-man.sh` regenerates from `.txt`); bash, zsh, fish |
+| `scripts/`, `setup.sh` | Linux/Termux tarballs and installer; build/test/install helper |
+| `windows/` | Native build, tests, Inno Setup installer (`LARP_NEED_GETOPT` is for MSVC) |
+| `website/` | Static site served by Vercel (`vercel.json`) |
+| `.github/workflows/` | CI: full check, Windows tests, release packages |
 
 ## Conventions and gotchas
 
-- The version is set only in `version.txt`; add a `info/CHANGELOG.md` entry with each bump.
+- The version is set only in `version.txt`; add a `docs/CHANGELOG.md` entry with each bump.
+  Do not move that file: installed copies fetch it from GitHub to report updates.
+- Without a passphrase, hiding makes a public message. `--classic` gives the old
+  default-key format. Reading without `-k` must keep handling both.
+- The `--strong` parameters and label in `larp.c` are part of the file format.
 - New source files go in `src/Makefile.am`, `windows/build-windows.cmd` and `scripts/package.sh`.
   `package.sh` reads the libjpeg file list from `windows/build-windows.cmd`.
 - Command words are in `parse_verb`. `larp` is made by the hooks in `src/Makefile.am`,
   `scripts/install.sh`, and as a copy by the Windows build and installer.
 - `tests/compat/` holds files made by 0.6.8.5 (`tests/compat.sh`). They must keep reading, and deterministic embeds must stay byte-identical. Blob covers with a key are salted and random on every run (also in 0.6.8.5), so those are checked by cross-reading only.
 - `--lo` is an alias of `--larponly`.
-- `blob_run` prints status to stderr, because stdout may carry the message.
+- `blob_run` (in `cli/cmd_blob.c`) prints status to stderr, because stdout may carry the message.
 - Image handlers are also picked by content (`sniff_handler`).
 - `join_name` rejoins unquoted names with spaces for `hide`/`read`; it must never
   guess when the first word is itself a file.
@@ -89,8 +83,8 @@ still works.
 - `lgo_open` tries salted keys first, then the unsalted 0.6.5 keys. Keep both.
   The bit-placement key on images is still unsalted, because it is needed to find the salt.
 - **Embedding format compatibility is sacred.** Files embedded by older builds (and by
-  upstream OutGuess 0.4) must still extract. After touching `larpguess.c`, `jpg.c`,
-  `pnm.c`, `iterator.c`, `arc.c` or `golay.c`, embed the same input with the old and new
+  upstream OutGuess 0.4) must still extract. After touching `larpguess.c`, `core/`,
+  `jpg.c`, `pnm.c` or `arc.c`, embed the same input with the old and new
   binary and `cmp` the outputs; they should be byte-identical.
 - The bit walk can leave the image. Embedding must treat that as a failed seed, and reading
   must use `checked_retrbyte`. Test round trips with `cmp`, not `grep`: the loss is at the end.
@@ -111,14 +105,16 @@ still works.
   Clang additionally flags `-Wmacro-redefined`, `-Wshift-negative-value`,
   `-Wabsolute-value`, `-Wunused-result`). Prefer fixing types over adding casts; use a cast
   only at a genuine bytes-vs-string boundary.
-- Vendored libjpeg: keep edits minimal and behavior-preserving, and mention them in
-  `docs/` if they are non-trivial.
+- Vendored libjpeg: keep edits minimal and behavior-preserving, and record them
+  here. 0.7.1 added `LEFT_SHIFT` (`jpegint.h`) for signed shifts, unsigned shifts
+  of the bit buffers (`jdhuff.c`, `jchuff.c`), and a table-number check before
+  indexing in `jdmarker.c`.
 - `ui_print` style tags (`{grn}`, `{/}`, ...) are dropped when output is not a color
   terminal, so plain output stays byte-identical for scripts. Don't break that.
 - Style: tabs, K&R-ish BSD layout (return type on its own line), matching existing files.
 - Licensing: `LICENSE` (BSD 2-Clause) covers new work; inherited code keeps
   `LICENSE.outguess`, with the Niels Provos advertising clause; Golay code has
-  its own terms in `docs/LICENSE.golay`. Keep copyright headers intact.
+  its own terms in `docs/vendor/LICENSE.golay`. Keep copyright headers intact.
 
 ## Website and branding
 
@@ -127,13 +123,13 @@ layout, components, loader), `assets/js/` (loader, copy, reveal, demo).
 
 - When commands, options or formats change, update the website and README too.
 - Links to files on GitHub use the `master` branch.
-- The official icon is `assets/icon.png`, copied to `website/assets/img/`.
+- The official icon is `docs/assets/icon.png`, copied to `website/assets/img/`.
   Colors: blue #1a4c9c, cream #f6e8da, black #1d1d1b. The ASCII version is in
   `ui_banner()` in `src/util/ui.c`.
 
 ## Docs and layout
 
-- `info/` holds `DOCUMENTATION.md`, `CHANGELOG.md` and `CONTRIBUTING.md`. Update
+- `docs/` holds `DOCUMENTATION.md`, `CHANGELOG.md` and `CONTRIBUTING.md`. Update
   `DOCUMENTATION.md` with any command or option change.
 - Every long option has a short long form in `longopts`. Helper aliases are
   `larp-histogram` and `larp-seek`.
@@ -142,6 +138,6 @@ layout, components, loader), `assets/js/` (loader, copy, reveal, demo).
 
 Holiday themes (3 days either side of the day): `website/assets/js/holiday.js` with `holiday.css`, and `holiday_today()` in `src/util/ui.c`. Keep the two lists in step. Preview with `?holiday=halloween` or `LARPGUESS_DATE=2027-10-31`. The README greeting is edited by hand.
 
-`assets/larpmas.png` is the Christmas icon. The website swaps to it in `holiday.js`; the README uses it until changed by hand.
+`docs/assets/larpmas.png` is the Christmas icon. The website swaps to it in `holiday.js`; the README uses it until changed by hand.
 
-`assets/icon.png` (normal) and `assets/larpmas.png` (Christmas) must both stay. Copies live in `website/assets/img/`, and both are listed in `Makefile.am`.
+`docs/assets/icon.png` (normal) and `docs/assets/larpmas.png` (Christmas) must both stay. Copies live in `website/assets/img/`, and both are listed in `Makefile.am`.

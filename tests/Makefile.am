@@ -14,6 +14,7 @@ TESTS = embed_extract_jpg.sh \
         compat.sh \
         strong.sh \
         defaults.sh \
+        layout.sh \
         test_seek.sh
 
 CLEANFILES =  alias-* \

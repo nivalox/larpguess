@@ -239,7 +239,7 @@ Every option has a long form, see \fBlarpguess --help\fP. Also available:
 \fB\-\-clean\fP <file>... (or \fBclean\fP) removes what LarpGuess hid and replaces each
 file; with one file, \fB\-o\fP <output> writes a copy instead. \fB\-\-dry\-run\fP checks
 that a message fits and writes nothing. \fB\-\-wipe\fP reads the output back, then
-overwrites and removes the cover. \fBinfo\fP <file>... shows capacity, and
+overwrites and removes the cover. \fBdocs\fP <file>... shows capacity, and
 \fBfingerprint\fP <key.pub> shows a key fingerprint. \fB\-\-strong\fP seals with
 Argon2id and ChaCha20\-Poly1305 (0.7.0 or later to read; images need
 \fB\-\-strong\fP or \fB\-\-lo\fP).

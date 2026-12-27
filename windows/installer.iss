@@ -22,10 +22,10 @@ Source: "..\build\larpguess.exe"; DestDir: "{app}"
 Source: "..\build\larpguess.exe"; DestDir: "{app}"; DestName: "larp.exe"
 Source: "..\LICENSE"; DestDir: "{app}"
 Source: "..\LICENSE.outguess"; DestDir: "{app}"
-Source: "..\docs\LICENSE.golay"; DestDir: "{app}"
+Source: "..\docs\vendor\LICENSE.golay"; DestDir: "{app}"
 Source: "..\src\jpeg-6b-steg\README"; DestDir: "{app}"; DestName: "README.libjpeg"
 Source: "..\README.md"; DestDir: "{app}"
-Source: "..\info\DOCUMENTATION.md"; DestDir: "{app}"
+Source: "..\docs\DOCUMENTATION.md"; DestDir: "{app}"
 
 [Icons]
 Name: "{autoprograms}\LarpGuess"; Filename: "{cmd}"; Parameters: "/k """"{app}\larpguess.exe"" menu"""

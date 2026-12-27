@@ -354,7 +354,8 @@ jpeg_fill_bit_buffer (bitread_working_state * state,
       }
 
       /* OK, load c into get_buffer */
-      get_buffer = (get_buffer << 8) | c;
+      /* shift as unsigned: the old bits fall off the top by design */
+      get_buffer = (bit_buf_type) (((unsigned long) get_buffer << 8) | c);
       bits_left += 8;
     } /* end while */
   } else {
@@ -374,7 +375,8 @@ jpeg_fill_bit_buffer (bitread_working_state * state,
 	cinfo->entropy->insufficient_data = TRUE;
       }
       /* Fill the buffer with zero bits */
-      get_buffer <<= MIN_GET_BITS - bits_left;
+      get_buffer = (bit_buf_type) (((unsigned long) get_buffer)
+				    << (MIN_GET_BITS - bits_left));
       bits_left = MIN_GET_BITS;
     }
   }

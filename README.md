@@ -2,7 +2,7 @@
 
 <p align="center"><b>🎅 Merry Christmas! 🎁</b></p>
 
-<p align="center"><img src="assets/larpmas.png" alt="LarpGuess icon" width="180"></p>
+<p align="center"><img src="docs/assets/larpmas.png" alt="LarpGuess icon" width="180"></p>
 
 LarpGuess hides messages and files inside images, text, audio and video. It is a
 fork of [OutGuess](https://github.com/resurrecting-open-source-projects/outguess)
@@ -16,7 +16,8 @@ Windows builds and precompiled downloads.
 
 [Installation](#-installation) | [Quick start](#-quick-start) | [Usage](#-usage) |
 [Options](#option-reference) | [Security](#security-notes-and-limitations) |
-[Troubleshooting](#troubleshooting) | [Development](#development) |
+[Troubleshooting](#troubleshooting) | [Project structure](#project-structure) |
+[Development](#development) |
 [License](#-license)
 
 ## 🎁 Installation
@@ -177,12 +178,13 @@ larpguess scan -k "passphrase" *.jpg    # which of these hide something?
 larpguess                               # interactive menu
 ```
 
-After installing, `larp` works in place of `larpguess`. From an uninstalled
+Without `-k`, `hide` makes a **public** message that anyone with LarpGuess can
+read. After installing, `larp` works in place of `larpguess`. From an uninstalled
 build, run `src/larpguess`.
 
 ## 🔔 Usage
 
-Every command and option is described in [info/DOCUMENTATION.md](info/DOCUMENTATION.md).
+Every command and option is described in [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md).
 
 ### Commands
 
@@ -191,6 +193,9 @@ Every command and option is described in [info/DOCUMENTATION.md](info/DOCUMENTAT
 | `hide <msg> <cover> [out]` | `h` | `embed`, `write`, `encode` | Hide a file, or literal text. Without `[out]` saves `cover-hidden.ext` |
 | `read <file> [out]` | `r` | `extract`, `reveal`, `decode`, `show` | Read a message. Without `[out]` prints it |
 | `scan <image>...` | `s` | `check`, `probe`, `detect` | Look for messages hidden with your key in images |
+| `info <file>...` | `i` | | Size, capacity and whether hidden data is visible |
+| `clean <file>...` | `cl` | | Remove hidden data; `-o <out>` keeps the original |
+| `fingerprint <key.pub>` | `fp` | | Show a public key's fingerprint |
 | `menu` | `m` | | Interactive menu (same as `-M`) |
 | `help` | `hp` | | Help (same as `-h`) |
 | `version` | `v` | | Version (same as `-V`) |
@@ -425,12 +430,12 @@ larp h --wipe -k pass secret.txt cover.png out.png
 
 For the strongest encryption add `--strong` (Argon2id and ChaCha20-Poly1305, readable by 0.7.0 and later).
 
-Read [info/THREAT-MODEL.md](info/THREAT-MODEL.md) before relying on `--clean` or `--wipe`.
+Read [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) before relying on `--clean` or `--wipe`.
 
 ### Interactive menu
 
 Run `larpguess`, `larpguess menu` or `larpguess -M` in a terminal for a guided
-menu (embed, extract, help). When input or output is not a terminal the menu is
+menu (embed, extract, help, info, clean). When input or output is not a terminal the menu is
 not shown, so scripts are unaffected.
 
 ### Scripting and color
@@ -510,12 +515,19 @@ Capital-letter options configure the second message.
 | | `--verify <pub file>` | When reading: only accept a valid signature by this key; with no `-k`, public payloads are read without a passphrase |
 | | `--public` | Hide the message as plain text that needs no passphrase (excludes `-k`/`-K`/`-D`); with `-r`, read only public payloads |
 | | `--larponly`, `--lo` | Hide in a format only LarpGuess reads; OutGuess cannot extract it. `-r` detects it. Excludes `--public`/`-D`/`-K`; adds 48 bytes |
+| | `--strong`, `--stg` | With hide: Argon2id and ChaCha20-Poly1305; needs 0.7.0 or later to read |
+| | `--classic`, `--csc` | With hide and no passphrase: the old default-key format |
+| | `--clean`, `--cln` | Same as the `clean` command |
+| `-o <file>` | `--output`, `--out` | Where `clean` writes its copy |
+| | `--dry-run`, `--dr` | Check the message fits; write nothing |
+| | `--wipe`, `--wp` | Verify the output, then overwrite and remove the cover |
 | `-M` | `--menu` | Interactive menu |
 | | `--color[=auto\|always\|never]`, `--no-color` | Color control |
 | `-V` | `--version` | Print version |
 | `-h` | `--help` | Print help |
 
-Environment: `LARPGUESS_KEY` (passphrase), `NO_COLOR` (disable colors), `LARPGUESS_DATE` (preview a holiday theme).
+Environment: `LARPGUESS_KEY` (passphrase), `NO_COLOR` (disable colors), `LARPGUESS_DATE` (preview a holiday theme), `LARPGUESS_NO_HOLIDAY`,
+`LARPGUESS_NO_UPDATE_CHECK` (`--help` checks GitHub for a newer version unless set).
 `man larpguess` covers the classic options.
 
 ## How it works
@@ -539,14 +551,15 @@ Text, audio and video covers skip these steps and store the sealed payload whole
 
 ## Security notes and limitations
 
-The full threat model, with what each mode does and does not protect, is in [info/THREAT-MODEL.md](info/THREAT-MODEL.md).
+The full threat model, with what each mode does and does not protect, is in [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md).
 
 
 Read this before relying on LarpGuess for anything important.
 
+- **Hiding without a passphrase does not encrypt.** It makes a public message.
 - **Steganography hides that a message exists; it does not replace encryption.**
-  Encrypt sensitive payloads yourself (for example with GnuPG or `age`) before
-  embedding.
+  Use `--strong`, or encrypt sensitive payloads yourself (for example with
+  GnuPG or `age`) before embedding.
 - The classic image key handling (MD5 plus an ARC4 key stream) is from 1999. It is
   fine for obscuring the bit positions but is not modern cryptography. Use a
   long random passphrase.
@@ -571,7 +584,7 @@ Read this before relying on LarpGuess for anything important.
 | `missing: autoreconf automake autoconf` | Install them as printed by the script, e.g. `pkg install autoconf automake libtool` on Termux. |
 | Build fails | Open `setup.log` (or re-run with `./setup.sh -d`). Include its last lines when reporting a bug. |
 | `larpguess: command not found` after install | The install directory is not on `PATH`. Run `source ~/.bashrc`, open a new terminal, or add `export PATH="$HOME/.local/bin:$PATH"`. |
-| `Unknown data type` | The file is not a supported cover. `.jpg` and `.jpeg` are accepted, and other names are recognized by their content; an *output* file still needs a listed extension. |
+| `can't use ...: unsupported format` | The file is not a supported cover. `.jpg` and `.jpeg` are accepted, and other names are recognized by their content; an *output* file still needs a listed extension. |
 | Extracted message has a wrong last character | Small images cannot always hold a message exactly; add `-e` when hiding **and** when reading, or use a bigger image. |
 | Message too large / `Failed to find embedding` | Use a bigger or noisier image, a higher `-p` quality, a smaller (compressed) message, or `--no-foil`. |
 | Extraction prints garbage or `Extracted datalen is too long` | Wrong key, wrong `-e` flag for the second message, or the image was modified after embedding. |
@@ -579,6 +592,31 @@ Read this before relying on LarpGuess for anything important.
 | `PNG: 16-bit PNG is not supported` | Convert to 8 bits per channel first, e.g. `magick in.png -depth 8 out.png`. |
 | Colors show up as `^[[32m` in a log file | Use `--color=never` or `NO_COLOR=1`. |
 | `make install` permission denied | Use `./setup.sh` (it uses sudo when needed) or pick a user prefix, `-p ~/.local`. |
+
+## Project structure
+
+```
+larpguess/
+├── src/
+│   ├── larpguess.c      main(): read options, pick the job
+│   ├── cli/             flags, help, menu, one file per command
+│   ├── core/            embed, extract, payloads, format choice, ECC
+│   ├── carriers/        pnm, jpg, png, and text/audio/video (blob)
+│   ├── crypto/          keys, encryption, signatures
+│   ├── util/            files, terminal colors, platform differences
+│   ├── tools/           larpguess-histogram, seek_script
+│   └── jpeg-6b-steg/    bundled libjpeg
+├── tests/               `make check`; compat/ holds files from 0.6.8.5
+├── docs/                usage, changelog, threat model, plans
+│   ├── assets/          icons
+│   └── vendor/          third-party notes and licences
+├── extras/              man pages and shell completions
+├── scripts/             Linux and Termux packaging
+├── windows/             Windows build, tests, installer
+├── website/             static site
+├── setup.sh             build, test and install
+└── version.txt          the version; --help checks the copy on GitHub
+```
 
 ## Development
 
@@ -600,7 +638,7 @@ the repository root using `vercel.json`. Preview it with
 `python3 -m http.server -d website`.
 
 Source layout and coding rules are in [CLAUDE.md](CLAUDE.md). To contribute,
-see [CONTRIBUTING.md](info/CONTRIBUTING.md) and report bugs at
+see [CONTRIBUTING.md](docs/CONTRIBUTING.md) and report bugs at
 https://github.com/nivalox/larpguess/issues
 
 ## Acknowledgments
@@ -609,7 +647,7 @@ LarpGuess uses code from the following projects.
 Attributions can also be found in the sources.
 
 * Markus Kuhn's Stirmark software,
-  see [docs/STIRMARK-README](docs/STIRMARK-README)
+  see [docs/vendor/STIRMARK-README](docs/vendor/STIRMARK-README)
 * the Independent JPEG Group's JPEG software,
   see [src/jpeg-6b-steg/README](src/jpeg-6b-steg/README)
 * the Arc4 random number generator for OpenBSD, (C) 1996 by
@@ -635,6 +673,5 @@ original is at https://www.ijg.org/files/ and the changes are in `docs/`.
 
 New work is under the [BSD 2-Clause License](LICENSE). Code inherited from
 OutGuess keeps its [original terms](LICENSE.outguess).
-
 
 this fork is so tuff

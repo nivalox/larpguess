@@ -15,13 +15,11 @@ printf '#define VERSION "%s"\n#define HAVE_MMAP 1\n' "$ver" > dist/obj/config.h
 # the same libjpeg files the Windows build uses
 jpeg=$(grep '^set "JPEG=' windows/build-windows.cmd | grep -o '%JD%\\[a-z0-9]*\.c' | sed "s#.*\\\\#$J/#")
 $CC -O2 -w -DHAVE_CONFIG_H -DHAVE_STDC_HEADERS -Idist/obj -Isrc -Isrc/carriers -Isrc/crypto \
-    -Isrc/stego -Isrc/util -I$J src/larpguess.c src/crypto/arc.c src/crypto/md5.c \
-    src/crypto/ed25519.c src/crypto/sig.c src/crypto/larp.c src/crypto/strong.c src/stego/golay.c \
-    src/stego/iterator.c src/carriers/*.c src/util/ui.c src/util/compat.c $jpeg \
-    ${LDFLAGS:-} -lm -o "$out/larpguess"
-$CC -O2 -w -DHAVE_CONFIG_H -Idist/obj -Isrc -Isrc/carriers -Isrc/crypto -Isrc/stego -Isrc/util -I$J src/tools/histogram.c ${LDFLAGS:-} -lm -o "$out/larpguess-histogram"
-cp src/tools/seek_script scripts/install.sh LICENSE LICENSE.outguess docs/LICENSE.golay README.md info/DOCUMENTATION.md info/CHANGELOG.md info/THREAT-MODEL.md "$out/"
-cp -R completions "$out/"
+    -Isrc/core -Isrc/util -I$J src/larpguess.c src/carriers/blob.c src/carriers/jpg.c src/carriers/png.c src/carriers/pnm.c src/cli/args.c src/cli/cmd_blob.c src/cli/cmd_clean.c src/cli/cmd_info.c src/cli/cmd_keys.c src/cli/cmd_wipe.c src/cli/help.c src/cli/menu.c src/cli/options.c src/cli/update.c src/core/datacodec.c src/core/embed.c src/core/extract.c src/core/golay.c src/core/handlers.c src/core/iterator.c src/core/memory.c src/core/payload.c src/crypto/arc.c src/crypto/ed25519.c src/crypto/larp.c src/crypto/md5.c src/crypto/sig.c src/crypto/strong.c src/util/compat.c src/util/files.c src/util/ui.c $jpeg ${LDFLAGS:-} \
+    -lm -o "$out/larpguess"
+$CC -O2 -w -DHAVE_CONFIG_H -Idist/obj -Isrc -Isrc/carriers -Isrc/crypto -Isrc/core -Isrc/util -I$J src/tools/histogram.c ${LDFLAGS:-} -lm -o "$out/larpguess-histogram"
+cp src/tools/seek_script scripts/install.sh LICENSE LICENSE.outguess docs/vendor/LICENSE.golay README.md docs/DOCUMENTATION.md docs/CHANGELOG.md docs/THREAT-MODEL.md "$out/"
+cp -R extras/completions "$out/"
 cp $J/README "$out/README.libjpeg"
 # same source and compiler -> same tarball: fixed order, owner and time
 if tar --version 2>/dev/null | grep -q GNU; then

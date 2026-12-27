@@ -314,7 +314,7 @@ do_clean() {
     echo "Vanishing the generated build files"
     rm -rf aclocal.m4 autom4te.cache compile confdefs.h config.* configure \
            depcomp install-sh Makefile.in missing src/Makefile.in test-driver \
-           tests/Makefile.in man/larpguess.1 man/seek_script.1 "$LOG_FILE" "$PREFIX_FILE"
+           tests/Makefile.in extras/man/larpguess.1 extras/man/seek_script.1 "$LOG_FILE" "$PREFIX_FILE"
     exit 0
 }
 
