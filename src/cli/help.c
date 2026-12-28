@@ -137,11 +137,13 @@ print_help(FILE *f, const char *progname)
 	help_opt(f, "-i, --iterations <n>", "iteration limit (-I, --iterations2)");
 	help_opt(f, "-x, --derive <n>", "number of key derivations to try");
 	help_opt(f, "-p, --param <param>", "parameter for the destination handler");
-	help_opt(f, "-m, --mark", "mark pixels that have been modified");
+	help_opt(f, "-m, --mark", "with hide: brighten changed pixels; -m <image>: show the data (PNG/PPM)");
 	help_opt(f, "-t, --stats", "collect statistic information");
 	help_opt(f, "-F[+-], --no-foil", "statistical steganalysis foiling (default on)");
 #ifdef FOURIER
+#ifdef FOURIER
 	help_opt(f, "-f, --fourier", "fourier transform modified image");
+#endif
 #endif /* FOURIER */
 
 	ui_print(f, "\n{b}{yel}GENERAL{/}\n");

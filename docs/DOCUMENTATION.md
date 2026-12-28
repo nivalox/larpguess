@@ -251,6 +251,10 @@ Without `-k` or `LARPGUESS_KEY`, `hide` makes a public message (as `--public`). 
 
 `--clean` (`--cln`), `--dry-run` (`--dr`), `--wipe` (`--wp`), `-o` (`--output`, `--out`, for clean only). The interactive menu has Info (4) and Clean (5).
 
+## Showing where data sits (-m)
+
+`larpguess -m image.png [out]` reads the hidden message and saves `image-marked.png`, with the colour samples that carry it at full brightness. Add `-k` for a private message. PNG, PPM and PNM only. With `hide`, `-m` brightens the pixels as they are used.
+
 ## Cover formats
 
 Images: PNG (16-bit is refused), JPEG, PPM, PNM. Text: `.txt`, `.md`. Audio and video: `.mp3`, `.m4a`, `.mp4`, `.m4v`, `.mov`.

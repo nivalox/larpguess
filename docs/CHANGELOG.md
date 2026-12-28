@@ -1,5 +1,19 @@
 # Update log
 
+## 0.7.2 - 2026-12-27
+
+- Flags that can't do anything now say so instead of being silently ignored.
+- `-r image` now prints the message, like `read image`.
+- Running a flag on one image with no message now says what to type.
+- A missing message in an image now gets a plain explanation.
+- `-p`, `-s`, `-i` and `-x` refuse values that aren't numbers.
+- `-s` or `-i` on text, audio or video no longer switches to the default key.
+- `-f` is only listed when it is built in.
+- `read` with no file in a terminal no longer waits for input.
+- Piping a PNG or JPEG into `read` now says why it can't be used.
+- `larp -m image.png` now saves a copy showing where the hidden data sits.
+- `-m` now warns that it has no effect on JPEG.
+
 ## 0.7.1 - 2026-12-27
 
 - Fixed undefined behavior in the bundled libjpeg, including a table index that

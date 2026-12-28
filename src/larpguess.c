@@ -71,6 +71,8 @@ main(int argc, char **argv)
 	char *key = "Default key", *key2 = NULL;
 	struct arc4_stream as, tas;
 	char mark = 0, doretrieve = 0;
+	char seen[512] = { 0 };	/* which flags were given */
+	int markview = 0;	/* -m <image>: show where the data sits */
 	char doerror = 0, doerror2 = 0;
 	char *cp, *envkey;
 	int extractonly = 0, foil = 1;
@@ -161,7 +163,12 @@ main(int argc, char **argv)
 
 	/* read command line arguments */
 	while ((ch = getopt_long(argc, argv, "hVMeErmftp:s:S:i:I:k:d:D:K:x:F:o:",
-	    longopts, NULL)) != -1)
+	    longopts, NULL)) != -1) {
+		if (ch >= 0 && ch < (int)sizeof(seen))
+			seen[ch] = 1;
+		if (ch == 'p' || ch == 's' || ch == 'S' || ch == 'i' ||
+		    ch == 'I' || ch == 'x')
+			need_number(ch, optarg);
 		switch (ch) {
 		case 'h':
 			dohelp = 1;
@@ -267,6 +274,11 @@ main(int argc, char **argv)
 			dofourier = 1;
 			break;
 #endif /* FOURIER */
+#ifndef FOURIER
+		case 'f':
+			ui_err("-f (Fourier transform) is not built into this copy\n");
+			exit(1);
+#endif
 		case 'm':
 			mark = 1; /* Mark bytes we modified with 255 */
 			break;
@@ -286,6 +298,7 @@ main(int argc, char **argv)
 			ui_err("try '%s --help' for usage\n", progname);
 			exit(1);
 		}
+	}
 
 	if (data != NULL && strcmp((char *)data, "-") == 0)
 		data = (u_char *)stdin_message();
@@ -342,6 +355,49 @@ main(int argc, char **argv)
 			else
 				clean_run(argv[i], clean_out, param);
 		exit(0);
+	}
+
+	/* `-m <image> [out]` with nothing to hide: paint where the data is */
+	if (mark && verb == VERB_NONE && !doretrieve && !extractonly &&
+	    data == NULL && data2 == NULL && !dosig && sign_path == NULL &&
+	    !dowipe && !dryrun && (argc == 1 || argc == 2)) {
+		if (blob_type(argv[0])) {
+			ui_err("-m marks pixels, and text, audio and video have "
+			    "none; try: %s info %s\n", progname, argv[0]);
+			exit(1);
+		}
+		if (get_handler(argv[0]) == NULL)
+			unsupported_format(argv[0]);
+		if (get_handler(argv[0]) == &jpg_handler) {
+			ui_err("-m needs a PNG or PPM: JPEG keeps hidden data in "
+			    "frequency coefficients, not in pixels\n");
+			exit(1);
+		}
+		if (argc == 1) {
+			char *dot = strrchr(argv[0], '.');
+
+			if (dot == NULL || dot < lg_basename(argv[0])) {
+				ui_err("name the output file: %s -m <image> "
+				    "<output>\n", progname);
+				exit(1);
+			}
+			snprintf(defout, sizeof(defout), "%.*s-marked%s",
+			    (int)(dot - argv[0]), argv[0], dot);
+			hidden_args[0] = argv[0];
+			hidden_args[1] = defout;
+			hidden_args[2] = NULL;
+			argv = hidden_args;
+			argc = 2;
+		}
+		if (get_handler(argv[1]) != get_handler(argv[0]) ||
+		    same_file(argv[0], argv[1])) {
+			ui_err("-m needs a different output file of the same "
+			    "type as the image\n");
+			exit(1);
+		}
+		markview = 1;
+		doretrieve = 1;
+		steg_trace = 1;	/* remember every bit the reader uses */
 	}
 
 	{
@@ -422,7 +478,8 @@ main(int argc, char **argv)
 			exit(1);
 		}
 		if (!doclassic && !dolarp && key2 == NULL && data2 == NULL &&
-		    cfg1.siter == 0 && cfg1.siterstart == 0) {
+		    ((argc >= 1 && blob_type(argv[0])) ||
+		    (cfg1.siter == 0 && cfg1.siterstart == 0))) {
 			struct stat st;
 
 			/* the public frame would hide the fact that there is
@@ -702,12 +759,34 @@ main(int argc, char **argv)
 		exit(nfound ? 0 : 1);
 	}
 
+	/* with no file named, the image comes from stdin: not from a person */
+	if (argc == 0 && !scan_child && (doretrieve || data != NULL) &&
+	    lg_isatty(STDIN_FILENO)) {
+		ui_err("name a file: %s %s\n", progname, doretrieve ?
+		    "r <file> [output]" : "h <message> <cover> [output]");
+		exit(1);
+	}
+
+	if (!doscan && !extractonly && !scan_child && !markview)
+		warn_ignored(seen, doretrieve, data2 != NULL,
+		    argc >= 1 && blob_type(argv[0]),
+		    argc >= 2 && get_handler(argv[1]) == &jpg_handler);
+
+	/* `-r file` prints to the screen, like `read file` */
+	if (doretrieve && !doscan && argc == 1)
+		single_ok = 1;
+
 	if ((argc != 2 && argc != 0 && !(argc == 1 && (single_ok || scan_child))) ||
 	    (extractonly && argc != 2) ||
 	    (!doretrieve && !extractonly && data == NULL)) {
 		if (!doretrieve && !extractonly && data == NULL && argc == 0)
 			ui_err("nothing to do: give a message with -d or use -r "
 			    "to extract\n");
+		else if (argc == 1 && data == NULL && !doretrieve &&
+		    !extractonly)
+			ui_err("nothing to hide in '%s'. To read it: %s r %s   "
+			    "To hide in it: %s h <message> %s\n", argv[0],
+			    progname, argv[0], progname, argv[0]);
 		else
 			ui_err("expected <input file> and <output file>\n");
 		ui_info("try '%s --help' for usage\n", progname);
@@ -822,8 +901,11 @@ main(int argc, char **argv)
 		cfg1.flags |= STEG_ERROR;
 
 	if (!doretrieve) {
-		if (mark)
+		if (mark) {
+			if (dsth == &jpg_handler)
+				ui_warn("-m has no effect on JPEG; use a PNG or PPM\n");
 			cfg1.flags |= STEG_MARK;
+		}
 		if (foil) {
 			dsth->preserve(&bitmap, -1);
 			if (bitmap.maxcorrect)
@@ -963,7 +1045,11 @@ main(int argc, char **argv)
 		 */
 		if (!dolarp && (dopublic || !(key_given ||
 		    (envkey != NULL && *envkey != '\0')))) {
-			int prc = public_retrieve(&bitmap, cfg1.flags, &data,
+			int prc;
+
+			if (markview)
+				memset(bitmap.locked, 0, bitmap.bytes);
+			prc = public_retrieve(&bitmap, cfg1.flags, &data,
 			    &datalen);
 
 			if (prc == LGP_DAMAGED) {
@@ -983,6 +1069,8 @@ main(int argc, char **argv)
 		}
 
 		if (!public_ok) {
+			if (markview)
+				memset(bitmap.locked, 0, bitmap.bytes);
 			if (larp_retrieve(&bitmap, cfg1.flags, key, &data,
 			    &datalen) == 0) {
 				larp_ok = 1;
@@ -1001,8 +1089,19 @@ main(int argc, char **argv)
 
 			iterator_init(&iter, &bitmap, key, strlen(key));
 
+			if (markview)
+				memset(bitmap.locked, 0, bitmap.bytes);
 			encdata = steg_retrieve(&datalen, &bitmap, &iter, &as,
-						cfg1.flags);
+			    cfg1.flags | (markview ? STEG_PROBE : 0));
+			if (encdata == NULL) {
+				ui_err("no hidden data found in %s%s. -m shows where "
+				    "data sits, so hide something first: %s hide "
+				    "<message> %s out.png\n", argv[0],
+				    key_given ? " with this passphrase" :
+				    " (if it has a passphrase, add -k)",
+				    progname, argv[0]);
+				exit(1);
+			}
 
 			data = decode_data(encdata, &datalen, &tas, cfg1.flags);
 			free(encdata);
@@ -1014,6 +1113,24 @@ main(int argc, char **argv)
 		}
 
 		check_trailer(data, &datalen, verify_path, public_ok);
+		if (markview) {
+			size_t i, n = 0;
+
+			for (i = 0; i < bitmap.bits; i++)
+				n += TEST_BIT(bitmap.locked, i) != 0;
+			srch->put_bitmap(image, &bitmap, STEG_MARK);
+			fout = open_output(outpath);
+			srch->write(fout, image);
+			finish_output(fout);
+			cleanup_path = NULL;
+			ui_print(stderr, "{grn}marked:{/} %lu of %lu colour samples "
+			    "hold the message; they are the bright dots in %s\n",
+			    (unsigned long)n, (unsigned long)bitmap.bits, outpath);
+			if (!public_ok && !larp_ok)
+				ui_warn("the old format has no check: if nothing was "
+				    "hidden with this key, these marks mean nothing\n");
+			return 0;
+		}
 		if (outpath != NULL)
 			fout = open_output(outpath);
 		fwrite(data, datalen, sizeof(u_char), fout);

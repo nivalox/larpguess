@@ -138,6 +138,10 @@ CLEANING
         With hide and no passphrase: the old default-key format. Without it,
         hiding with no passphrase makes a public message.
 
+ -m <image> [output]
+        With nothing to hide: save a copy that shows where the hidden data
+        sits (PNG and PPM).
+
  --strong
         With hide: Argon2id and ChaCha20-Poly1305. Needs 0.7.0 to read. Images
         are read with --strong or --lo.

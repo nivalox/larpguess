@@ -178,7 +178,9 @@ read_pnm(FILE *fin)
 		exit(1);
 	}
 	if (magic[0] != 'P' || !isdigit(magic[1]) || !isspace((unsigned char)magic[2])) {
-		fprintf(stderr, "Unsupported input file type!\n");
+		fprintf(stderr, "Unsupported input file type! (standard input "
+		    "takes PPM and PGM only; for other images give the "
+		    "file name)\n");
 		exit(1);
 	}
 	skip_white(fin);

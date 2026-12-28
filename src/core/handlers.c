@@ -131,6 +131,11 @@ unsupported_format(const char *path)
 		    !strcasecmp(e, "tiff"))
 			why = "not supported yet; converting it to PNG first will work";
 	}
+	if (strcmp(path, "-") == 0) {
+		ui_err("'-' is not an image: to read one from standard input, "
+		    "leave the name out (PPM and PGM only)\n");
+		exit(1);
+	}
 	ui_err("can't use '%s': unsupported format\n", path);
 	if (why != NULL)
 		ui_info("%s\n", why);

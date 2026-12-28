@@ -47,6 +47,9 @@
 
 #include "app.h"
 
+/* -m on a lone image: record every bit the reader visits */
+int steg_trace;
+
 u_int32_t
 steg_retrbyte(bitmap *bitmap, int bits, iterator *iter)
 {
@@ -56,6 +59,8 @@ steg_retrbyte(bitmap *bitmap, int bits, iterator *iter)
 
 	for (where = 0; where < bits; where++) {
 		tmp |= (TEST_BIT(bitmap->bitmap, i) ? 1 : 0) << where;
+		if (steg_trace)
+			WRITE_BIT(bitmap->locked, i, 1);
 
 		i = iterator_next(iter, bitmap);
 	}
@@ -76,6 +81,8 @@ checked_retrbyte(bitmap *bitmap, iterator *iter, u_int32_t *out)
 	int where, rc = 0, i = ITERATOR_CURRENT(iter);
 
 	for (where = 0; where < 8; where++) {
+		if (steg_trace && i >= 0 && (size_t)i < bitmap->bits)
+			WRITE_BIT(bitmap->locked, i, 1);
 		if (i < 0 || i >= bitmap->bits) {
 			rc = -1;
 			break;	/* stop advancing: off must not overflow */
@@ -145,8 +152,9 @@ steg_retrieve(int *len, bitmap *bitmap, iterator *iter, struct arc4_stream *as,
 	if (datalen > bitmap->bytes) {
 		if (flags & STEG_PROBE)
 			return NULL;
-		fprintf(stderr, "Extracted datalen is too long: %d > %d\n",
-			datalen, bitmap->bytes);
+		ui_err("no message found: nothing is hidden here, the "
+		    "passphrase is wrong, the image was altered, or it was "
+		    "hidden with -e (length %d > %d)\n", datalen, bitmap->bytes);
 		exit(1);
 	}
 

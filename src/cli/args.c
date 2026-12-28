@@ -79,3 +79,58 @@ join_name(char **argv, int n)
 	fclose(f);
 	return buf;
 }
+
+/* -p, -s, -i and friends: a typo must not quietly become 0 */
+void
+need_number(int opt, const char *arg)
+{
+	if (*arg == '\0' || strspn(arg, "0123456789") != strlen(arg)) {
+		ui_err("-%c needs a number, not '%s'\n", opt, arg);
+		exit(1);
+	}
+}
+
+/* Say so when a flag can't do anything in this command, instead of dropping
+ * it silently. seen[] is indexed by option character or code. */
+void
+warn_ignored(const char *seen, int reading, int second, int blob, int jpeg)
+{
+	static const struct {
+		int opt;
+		const char *name;
+	} hide_only[] = {
+		{ 'd', "-d" }, { 'D', "-D" }, { 'S', "-S" }, { 'I', "-I" },
+		{ 'x', "-x" }, { 'p', "-p" }, { 'F', "-F" }, { 's', "-s" },
+		{ 'i', "-i" }, { 'm', "-m" }, { OPT_SIGN, "--sign" },
+		{ OPT_SIGNATURE, "--signature" }, { OPT_CLASSIC, "--classic" }
+	}, second_only[] = {
+		{ 'E', "-E" }, { 'S', "-S" }, { 'I', "-I" }, { 'x', "-x" }
+	}, pixels_only[] = {
+		{ 'p', "-p" }, { 'F', "-F" }, { 's', "-s" }, { 'i', "-i" },
+		{ 't', "-t" }
+	};
+	size_t i;
+
+	if (reading) {
+		for (i = 0; i < sizeof(hide_only) / sizeof(hide_only[0]); i++)
+			if (seen[hide_only[i].opt])
+				ui_warn("%s is ignored when reading\n",
+				    hide_only[i].name);
+		return;
+	}
+	if (seen[OPT_VERIFY])
+		ui_warn("--verify is ignored when hiding: it checks a signature "
+		    "while reading\n");
+	if (!second)
+		for (i = 0; i < sizeof(second_only) / sizeof(second_only[0]); i++)
+			if (seen[second_only[i].opt])
+				ui_warn("%s is ignored without -D (a second "
+				    "message)\n", second_only[i].name);
+	if (blob) {
+		for (i = 0; i < sizeof(pixels_only) / sizeof(pixels_only[0]); i++)
+			if (seen[pixels_only[i].opt])
+				ui_warn("%s only affects images; ignored here\n",
+				    pixels_only[i].name);
+	} else if (seen['p'] && !jpeg)
+		ui_warn("-p sets JPEG quality; it does nothing for this format\n");
+}

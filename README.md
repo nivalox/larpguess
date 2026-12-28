@@ -506,7 +506,7 @@ Capital-letter options configure the second message.
 | `-i <n>` / `-I <n>` | `--iterations` / `--iterations2` | Upper limit (max 65535) for the search for a good seed |
 | `-x <n>` | `--derive` | Number of derived keys to try for the second message |
 | `-p <param>` | `--param` | Parameter for the output handler (JPEG quality 75-100) |
-| `-f` | `--fourier` | Fourier transform the modified image |
+| `-f` | `--fourier` | Fourier transform the modified image (only in builds with `FOURIER`) |
 | `-m` | `--mark` | Mark pixels that were modified (to visualise changes) |
 | `-t` | `--stats` | Print statistics on redundant bit usage; repeat for more detail |
 | `-F[+-]` | `--no-foil` | Statistical steganalysis foiling; on by default, `-F-` / `--no-foil` turns it off |
