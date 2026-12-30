@@ -145,7 +145,6 @@ parse_verb(const char *w)
 		{ "info", VERB_INFO },  { "clean", VERB_CLEAN },
 		{ "fingerprint", VERB_FINGERPRINT }, { "fp", VERB_FINGERPRINT },
 		{ "update", VERB_UPDATE },          { "up", VERB_UPDATE },
-		{ "sign", VERB_SIGN },              { "verify", VERB_VERIFY },
 		/* short forms */
 		{ "i", VERB_INFO },     { "cl", VERB_CLEAN },
 		{ "h", VERB_HIDE },     { "r", VERB_READ },

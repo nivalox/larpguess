@@ -4,7 +4,7 @@
 _larpguess() {
   local -a verbs
   local state line
-  verbs=(hide read scan info clean menu help version keygen selftest fingerprint update sign verify)
+  verbs=(hide read scan info clean menu help version keygen selftest fingerprint update)
   _arguments -C -s \
     '(- *)'{-h,--help}'[print help]' \
     '(- *)'{-V,--version}'[print version]' \

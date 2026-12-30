@@ -143,12 +143,6 @@ main(int argc, char **argv)
 		case VERB_UPDATE:
 			doupdate = 1;
 			break;
-		case VERB_SIGN:
-			cmd_sign_file(progname, argc, argv);
-			break;
-		case VERB_VERIFY:
-			cmd_verify_file(progname, argc, argv);
-			break;
 		case VERB_FINGERPRINT:
 			cmd_fingerprint(progname, argc, argv);
 			break;

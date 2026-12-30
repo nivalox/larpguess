@@ -65,7 +65,7 @@ version_older(const char *a, const char *b)
 
 #define VERSION_URL \
     "https://raw.githubusercontent.com/nivalox/larpguess/refs/heads/master/version.txt"
-/* release files, made and signed by .github/workflows/release.yml */
+/* release files, made by .github/workflows/release.yml */
 #define DOWNLOAD_URL \
     "https://github.com/nivalox/larpguess/releases/latest/download/"
 #define RELEASES_URL "https://github.com/nivalox/larpguess/releases"
@@ -246,17 +246,16 @@ install_build(const char *src)
 #endif
 
 /* `larp update`: install the newest release, ready-made or (--source) built
- * here. Nothing is unpacked or run unless the release key signed it, and it
- * asks first unless yes is set. */
+ * here. Downloads over HTTPS from the project's releases, and asks first
+ * unless yes is set. */
 void
 cmd_update(int yes, int from_source)
 {
 	char latest[32];
 #ifndef _WIN32
-	char dir[400], tarball[512], sigfile[520], src[512], setup[600];
+	char dir[400], tarball[512], src[512], setup[600];
 	char vfile[600], prefix[1024], fetched[32], question[128];
-	char url[256], sigurl[264];
-	unsigned char pub[ED_PUBLEN];
+	char url[256];
 	const char *tmp = getenv("TMPDIR");
 	const char *asset, *problem;
 	int have_prefix = 0;
@@ -278,12 +277,6 @@ cmd_update(int yes, int from_source)
 	    latest, RELEASES_URL);
 	exit(0);
 #else
-	if (release_key(pub) != 0) {
-		ui_err("this copy was built without a release key, so it can't "
-		    "check a download\n");
-		ui_info("get LarpGuess %s from %s\n", latest, RELEASES_URL);
-		exit(1);
-	}
 	asset = "larpguess-source.tar.gz";
 	if (!from_source) {
 #ifdef PLATFORM
@@ -295,7 +288,6 @@ cmd_update(int yes, int from_source)
 #endif
 	}
 	snprintf(url, sizeof(url), "%s%s", DOWNLOAD_URL, asset);
-	snprintf(sigurl, sizeof(sigurl), "%s.sig", url);
 	if (from_source)
 		have_prefix = own_prefix(prefix, sizeof(prefix));
 	ui_print(stderr, "{b}%s -> %s{/}\nThis downloads %s from the project's "
@@ -320,15 +312,12 @@ cmd_update(int yes, int from_source)
 		exit(1);
 	}
 	snprintf(tarball, sizeof(tarball), "%s/download.tar.gz", dir);
-	snprintf(sigfile, sizeof(sigfile), "%s.sig", tarball);
 	snprintf(src, sizeof(src), "%s/src", dir);
 	snprintf(setup, sizeof(setup), "%s/setup.sh", src);
 	snprintf(vfile, sizeof(vfile), "%s/version.txt", src);
 	{
 		char *get[] = { "curl", "-fSL", "--max-time", "300",
 		    "--max-filesize", "104857600", "-o", tarball, url, NULL };
-		char *getsig[] = { "curl", "-fsSL", "--max-time", "30",
-		    "--max-filesize", "1024", "-o", sigfile, sigurl, NULL };
 		char *mk[] = { "mkdir", src, NULL };
 		char *untar[] = { "tar", "-xzf", tarball, "-C", src,
 		    "--strip-components=1", NULL };
@@ -337,7 +326,7 @@ cmd_update(int yes, int from_source)
 
 		if (!have_prefix)
 			build[3] = NULL;	/* let setup.sh choose */
-		if (run(get) != 0 || run(getsig) != 0) {
+		if (run(get) != 0) {
 			run(rm);
 			ui_err("the download failed; nothing was changed\n");
 			if (!from_source)
@@ -345,19 +334,12 @@ cmd_update(int yes, int from_source)
 				    "device, try: larp update --source\n");
 			exit(1);
 		}
-		/* before anything in the archive is unpacked or run */
-		if (verify_file(tarball, sigfile, pub) != 0) {
-			run(rm);
-			ui_err("BAD signature on the download: it was not signed "
-			    "with the release key. Nothing was changed\n");
-			exit(3);
-		}
 		if (run(mk) != 0 || run(untar) != 0) {
 			run(rm);
 			ui_err("can't unpack the download; nothing was changed\n");
 			exit(1);
 		}
-		/* an old but signed release must not replace a newer copy */
+		/* an old release must not replace a newer copy */
 		if (read_version(vfile, fetched, sizeof(fetched)) != 0 ||
 		    !version_older(VERSION, fetched)) {
 			run(rm);

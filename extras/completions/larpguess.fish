@@ -1,6 +1,6 @@
 # fish completion for larpguess and larp.
 # Install as $(datadir)/fish/vendor_completions.d/larpguess.fish
-set -l verbs hide read scan info clean menu help version keygen selftest fingerprint update sign verify
+set -l verbs hide read scan info clean menu help version keygen selftest fingerprint update
 complete -c larpguess -n '__fish_is_first_token' -a "$verbs"
 complete -c larpguess -l clean -d 'wipe what LarpGuess hid in a cover'
 complete -c larpguess -l dry-run -d 'check the message fits, write nothing'

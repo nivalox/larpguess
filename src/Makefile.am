@@ -26,7 +26,7 @@ larpguess_SOURCES = larpguess.c larpguess.h app.h \
     cli/cmd_blob.c cli/cmd_blob.h \
     cli/cmd_clean.c cli/cmd_clean.h \
     cli/cmd_info.c cli/cmd_info.h \
-    cli/cmd_keys.c cli/cmd_keys.h cli/release_key.h \
+    cli/cmd_keys.c cli/cmd_keys.h \
     cli/cmd_wipe.c cli/cmd_wipe.h \
     cli/help.c cli/help.h \
     cli/menu.c \
