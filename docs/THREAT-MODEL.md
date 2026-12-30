@@ -139,10 +139,16 @@ visible to other users on the machine.
 
 ## Network use
 
-`--help` (and Help in the menu) downloads `version.txt` from the project on
+`--help`, `--version` and the menu download `version.txt` from the project on
 GitHub with `curl`, to say when your copy is outdated. GitHub and your network
 can see that request. Nothing about your files is sent. Set
-`LARPGUESS_NO_UPDATE_CHECK=1` to turn it off. No other command uses the network.
+`LARPGUESS_NO_UPDATE_CHECK=1` to turn it off. `larp update` downloads a release (a build or the source) and checks its Ed25519 signature
+against the key built into the program before unpacking or running anything.
+When GitHub Actions holds the secret key, someone who controls the repository
+or your account can still get their own code signed. Signing by hand, with the
+key off GitHub, protects against that.
+No other command uses the
+network.
 
 ## Operational advice
 

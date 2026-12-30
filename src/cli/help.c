@@ -50,9 +50,14 @@
 void
 print_version(FILE *f)
 {
-	ui_print(f, "{mag}{b}LarpGuess{/} %s {dim}- fork of OutGuess 0.4 "
-	    "Universal Stego 1999-2021 Niels Provos and others{/}\n",
-	    LARP_VERSION);
+	const char *latest = newer_version();
+
+	ui_print(f, "{mag}{b}LarpGuess{/} %s", LARP_VERSION);
+	if (latest != NULL)
+		ui_print(f, " {yel}{b}(outdated: %s available, run: larp "
+		    "update){/}", latest);
+	ui_print(f, " {dim}- fork of OutGuess 0.4 Universal Stego 1999-2021 "
+	    "Niels Provos and others{/}\n");
 }
 
 static void
@@ -80,6 +85,10 @@ print_help(FILE *f, const char *progname)
 	help_opt(f, "info <file>...", "size, capacity and whether hidden data is visible");
 	help_opt(f, "clean <file>...", "wipe what LarpGuess hid in covers (see CLEANING)");
 	help_opt(f, "fingerprint <key.pub>", "show a public key's fingerprint");
+	help_opt(f, "update [--yes]", "install the newest signed release from GitHub");
+	help_opt(f, "update --source", "the same, but compile it on this device");
+	help_opt(f, "sign <file> <key>", "write <file>.sig with a secret key");
+	help_opt(f, "verify <file> [pub]", "check <file>.sig (default: the release key)");
 	help_opt(f, "scan <image>...", "look for a hidden message (uses -k key)");
 	help_opt(f, "", "also: embed/write, extract/reveal/show, check/detect");
 	help_opt(f, "menu | help | version", "same as -M | -h | -V");

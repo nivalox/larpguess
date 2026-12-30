@@ -81,7 +81,7 @@ checked_retrbyte(bitmap *bitmap, iterator *iter, u_int32_t *out)
 	int where, rc = 0, i = ITERATOR_CURRENT(iter);
 
 	for (where = 0; where < 8; where++) {
-		if (steg_trace && i >= 0 && (size_t)i < bitmap->bits)
+		if (steg_trace && i >= 0 && i < (long)bitmap->bits)
 			WRITE_BIT(bitmap->locked, i, 1);
 		if (i < 0 || i >= bitmap->bits) {
 			rc = -1;

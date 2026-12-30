@@ -72,7 +72,7 @@ main(int argc, char **argv)
 	struct arc4_stream as, tas;
 	char mark = 0, doretrieve = 0;
 	char seen[512] = { 0 };	/* which flags were given */
-	int markview = 0;	/* -m <image>: show where the data sits */
+	int markview = 0, doupdate = 0, yes = 0, from_source = 0;	/* -m <image>: show where the data sits */
 	char doerror = 0, doerror2 = 0;
 	char *cp, *envkey;
 	int extractonly = 0, foil = 1;
@@ -139,6 +139,15 @@ main(int argc, char **argv)
 		case VERB_SCAN:    doretrieve = 1; doscan = 1; break;
 		case VERB_SELFTEST:
 			cmd_selftest();
+			break;
+		case VERB_UPDATE:
+			doupdate = 1;
+			break;
+		case VERB_SIGN:
+			cmd_sign_file(progname, argc, argv);
+			break;
+		case VERB_VERIFY:
+			cmd_verify_file(progname, argc, argv);
 			break;
 		case VERB_FINGERPRINT:
 			cmd_fingerprint(progname, argc, argv);
@@ -225,6 +234,12 @@ main(int argc, char **argv)
 			dostrong = 1;
 			dolarp = 1;
 			break;
+		case OPT_SOURCE:
+			from_source = 1;
+			break;
+		case OPT_YES:
+			yes = 1;
+			break;
 		case OPT_CLASSIC:
 			doclassic = 1;
 			break;
@@ -298,6 +313,14 @@ main(int argc, char **argv)
 			ui_err("try '%s --help' for usage\n", progname);
 			exit(1);
 		}
+	}
+
+	if (doupdate && !dohelp && !doversion) {
+		if (argc != optind) {
+			ui_err("usage: %s update [--source] [--yes]\n", progname);
+			exit(1);
+		}
+		cmd_update(yes, from_source);
 	}
 
 	if (data != NULL && strcmp((char *)data, "-") == 0)
@@ -1116,7 +1139,7 @@ main(int argc, char **argv)
 		if (markview) {
 			size_t i, n = 0;
 
-			for (i = 0; i < bitmap.bits; i++)
+			for (i = 0; i < (size_t)bitmap.bits; i++)
 				n += TEST_BIT(bitmap.locked, i) != 0;
 			srch->put_bitmap(image, &bitmap, STEG_MARK);
 			fout = open_output(outpath);

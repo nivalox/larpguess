@@ -255,6 +255,12 @@ Without `-k` or `LARPGUESS_KEY`, `hide` makes a public message (as `--public`). 
 
 `larpguess -m image.png [out]` reads the hidden message and saves `image-marked.png`, with the colour samples that carry it at full brightness. Add `-k` for a private message. PNG, PPM and PNM only. With `hide`, `-m` brightens the pixels as they are used.
 
+## update
+
+Aliases: `up`
+
+`larpguess update` compares your version with `version.txt` on GitHub. If GitHub is newer, it asks, downloads the release build for your device (Termux arm64, Linux x86_64 or arm64), checks its signature and replaces the program. It needs `curl` and `tar`. `--source` downloads the signed source instead and runs `setup.sh`, which needs the build tools. `--yes` skips the question. On Windows it prints the download page.
+
 ## Cover formats
 
 Images: PNG (16-bit is refused), JPEG, PPM, PNM. Text: `.txt`, `.md`. Audio and video: `.mp3`, `.m4a`, `.mp4`, `.m4v`, `.mov`.

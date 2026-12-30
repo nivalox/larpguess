@@ -3,7 +3,7 @@ name: build
 # Tests every platform and packages release files (kept 14 days).
 # Native Windows builds: no Cygwin, no WSL. Each job runs the same
 # windows\build-windows.cmd a user would run, then windows\run-tests.cmd.
-on: [push, pull_request, workflow_dispatch]
+on: [push, pull_request, workflow_dispatch, workflow_call]
 
 jobs:
   msvc:

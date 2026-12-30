@@ -20,6 +20,7 @@ $CC -O2 -w -DHAVE_CONFIG_H -DHAVE_STDC_HEADERS -Idist/obj -Isrc -Isrc/carriers -
 $CC -O2 -w -DHAVE_CONFIG_H -Idist/obj -Isrc -Isrc/carriers -Isrc/crypto -Isrc/core -Isrc/util -I$J src/tools/histogram.c ${LDFLAGS:-} -lm -o "$out/larpguess-histogram"
 cp src/tools/seek_script scripts/install.sh LICENSE LICENSE.outguess docs/vendor/LICENSE.golay README.md docs/DOCUMENTATION.md docs/CHANGELOG.md docs/THREAT-MODEL.md "$out/"
 cp -R extras/completions "$out/"
+cp version.txt "$out/"			# larp update checks it
 cp $J/README "$out/README.libjpeg"
 # same source and compiler -> same tarball: fixed order, owner and time
 if tar --version 2>/dev/null | grep -q GNU; then

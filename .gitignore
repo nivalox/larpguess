@@ -10,3 +10,5 @@
 /.larpguess-prefix
 *.o
 /man/*.1
+# signing keys never belong in the repository
+*.key

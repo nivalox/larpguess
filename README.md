@@ -196,6 +196,9 @@ Every command and option is described in [docs/DOCUMENTATION.md](docs/DOCUMENTAT
 | `info <file>...` | `i` | | Size, capacity and whether hidden data is visible |
 | `clean <file>...` | `cl` | | Remove hidden data; `-o <out>` keeps the original |
 | `fingerprint <key.pub>` | `fp` | | Show a public key's fingerprint |
+| `sign <file> <key>` | | | Write `<file>.sig` |
+| `verify <file> [pub]` | | | Check `<file>.sig`; default is the release key |
+| `update` | `up` | | Install the newest signed release; `--source` compiles it here, `--yes` skips the question |
 | `menu` | `m` | | Interactive menu (same as `-M`) |
 | `help` | `hp` | | Help (same as `-h`) |
 | `version` | `v` | | Version (same as `-V`) |
@@ -527,7 +530,7 @@ Capital-letter options configure the second message.
 | `-h` | `--help` | Print help |
 
 Environment: `LARPGUESS_KEY` (passphrase), `NO_COLOR` (disable colors), `LARPGUESS_DATE` (preview a holiday theme), `LARPGUESS_NO_HOLIDAY`,
-`LARPGUESS_NO_UPDATE_CHECK` (`--help` checks GitHub for a newer version unless set).
+`LARPGUESS_NO_UPDATE_CHECK` (`--help`, `--version` and the menu check GitHub for a newer version unless set).
 `man larpguess` covers the classic options.
 
 ## How it works
@@ -673,5 +676,3 @@ original is at https://www.ijg.org/files/ and the changes are in `docs/`.
 
 New work is under the [BSD 2-Clause License](LICENSE). Code inherited from
 OutGuess keeps its [original terms](LICENSE.outguess).
-
-this fork is so tuff

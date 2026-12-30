@@ -12,6 +12,7 @@
 
 #include "compat.h"
 #include "ui.h"
+#include "help.h"		/* print_version */
 
 /* ------------------------------------------------------------------ */
 /* Interactive menu                                                     */
@@ -130,11 +131,15 @@ menu_run(const char *self)
 
 	for (;;) {
 		ui_banner(stderr);
+		fputs("  ", stderr);
+		print_version(stderr);	/* says so when outdated */
+		fputs("\n", stderr);
 		ui_print(stderr, "  {mag}{b}1{/}  Embed      {dim}hide a message in an image{/}\n");
 		ui_print(stderr, "  {mag}{b}2{/}  Extract    {dim}recover a hidden message{/}\n");
 		ui_print(stderr, "  {mag}{b}3{/}  Help       {dim}all options and examples{/}\n");
 		ui_print(stderr, "  {mag}{b}4{/}  Info       {dim}what a file can hold{/}\n");
 		ui_print(stderr, "  {mag}{b}5{/}  Clean      {dim}remove hidden data from a file{/}\n");
+		ui_print(stderr, "  {mag}{b}6{/}  Update     {dim}install the newest version{/}\n");
 		ui_print(stderr, "  {mag}{b}q{/}  Quit\n\n");
 		ui_print(stderr, "  {cyn}›{/} ");
 		fflush(stderr);
@@ -157,11 +162,17 @@ menu_run(const char *self)
 		case '5':
 			menu_file_verb(self, "clean", 1);
 			break;
+		case '6': {
+			char *argv[] = { (char *)self, "update", NULL };
+
+			launch(self, argv);
+			break;
+		}
 		case 'q':
 		case 'Q':
 			return;
 		default:
-			ui_warn("pick 1 to 5 or q\n");
+			ui_warn("pick 1 to 6 or q\n");
 		}
 	}
 }

@@ -1,5 +1,14 @@
 # Update log
 
+## 0.7.3 - 2026-12-29
+
+- `larp update` installs the ready-made build for your device; `--source` compiles it instead.
+- Updates are installed only when signed with the release key.
+- Added `sign` and `verify` for files.
+- A GitHub workflow builds, signs and publishes releases.
+- Added `larp update` to install the newest version from GitHub.
+- An outdated version now says so next to the version number, in `--version`, help and the menu.
+
 ## 0.7.2 - 2026-12-27
 
 - Flags that can't do anything now say so instead of being silently ignored.

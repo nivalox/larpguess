@@ -138,6 +138,9 @@ CLEANING
         With hide and no passphrase: the old default-key format. Without it,
         hiding with no passphrase makes a public message.
 
+ update [--yes]
+        Install the newest version from GitHub (needs curl and build tools).
+
  -m <image> [output]
         With nothing to hide: save a copy that shows where the hidden data
         sits (PNG and PPM).

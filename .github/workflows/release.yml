@@ -1,0 +1,63 @@
+name: release
+
+# When version.txt changes on master: build every platform (build.yml), sign
+# the builds and the source, and publish them as release v<version>.
+# `larp update` installs only what is signed here. Set up: docs/RELEASING.md.
+on:
+  push:
+    branches: [master]
+    paths: [version.txt]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    # holds the secret; add yourself as a required reviewer in the settings
+    environment: release
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: larpguess-*-release
+        path: assets
+        merge-multiple: true
+    - name: collect and sign
+      env:
+        SIGNING_KEY: ${{ secrets.LARPGUESS_SIGNING_KEY }}
+        LARPGUESS_NO_UPDATE_CHECK: "1"
+      run: |
+        set -eu
+        v=$(tr -d ' \r\n' < version.txt)
+        rm -f assets/*.sha256
+        # fixed names, so releases/latest/download/<name> always works
+        for p in linux-x86_64 linux-aarch64 termux-aarch64; do
+          mv "assets/larpguess-$v-$p.tar.gz" "assets/larpguess-$p.tar.gz"
+        done
+        git archive --format=tar.gz --prefix="larpguess-$v/" \
+          -o assets/larpguess-source.tar.gz HEAD
+        mkdir signer
+        tar -xzf assets/larpguess-linux-x86_64.tar.gz -C signer --strip-components=1
+        key="$RUNNER_TEMP/release.key"
+        trap 'rm -f "$key"' EXIT
+        (umask 077; printf '%s\n' "$SIGNING_KEY" > "$key")
+        for f in assets/*; do
+          signer/larpguess sign "$f" "$key"
+        done
+        # fails if the secret does not match the key built into the program
+        signer/larpguess verify assets/larpguess-termux-aarch64.tar.gz
+        (cd assets && sha256sum -- *[!g] > SHA256SUMS)
+    - name: publish
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        v=$(tr -d ' \r\n' < version.txt)
+        gh release create "v$v" assets/* --target "$GITHUB_SHA" \
+          --title "LarpGuess $v" --generate-notes --latest

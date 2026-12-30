@@ -178,7 +178,7 @@ steg_embedchunk(bitmap *bitmap, iterator *iter,
 
 		if (val != 2 && (embed & STEG_EMBED)) {
 			WRITE_BIT(plocked, i, 1);
-			WRITE_BIT(pbits, i, data & 1);
+      			WRITE_BIT(pbits, i, data & 1);
 		}
 
 		data >>= 1;

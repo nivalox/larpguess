@@ -115,6 +115,9 @@ const struct option longopts[] = {
 	{ "out",     required_argument, NULL, 'o' },
 	{ "dry-run", no_argument, NULL, OPT_DRYRUN },
 	{ "dr",      no_argument, NULL, OPT_DRYRUN },
+	{ "yes",     no_argument, NULL, OPT_YES },
+	{ "source",  no_argument, NULL, OPT_SOURCE },
+	{ "src",     no_argument, NULL, OPT_SOURCE },
 	{ "classic", no_argument, NULL, OPT_CLASSIC },
 	{ "csc",     no_argument, NULL, OPT_CLASSIC },
 	{ "strong",  no_argument, NULL, OPT_STRONG },
@@ -141,6 +144,8 @@ parse_verb(const char *w)
 		{ "selftest", VERB_SELFTEST },
 		{ "info", VERB_INFO },  { "clean", VERB_CLEAN },
 		{ "fingerprint", VERB_FINGERPRINT }, { "fp", VERB_FINGERPRINT },
+		{ "update", VERB_UPDATE },          { "up", VERB_UPDATE },
+		{ "sign", VERB_SIGN },              { "verify", VERB_VERIFY },
 		/* short forms */
 		{ "i", VERB_INFO },     { "cl", VERB_CLEAN },
 		{ "h", VERB_HIDE },     { "r", VERB_READ },
