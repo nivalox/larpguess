@@ -7,6 +7,8 @@
   CVE-2018-11212, CVE-2020-14152) and undefined behavior found by fuzzing.
 - Updated old C syntax in the bundled libjpeg.
 - Editing a bundled libjpeg file now rebuilds the library.
+- `larp update` now builds from source by itself when there is no ready-made
+  build that works on your device.
 - File formats are unchanged.
 - New Year theme in the README, and new folder READMEs.
 

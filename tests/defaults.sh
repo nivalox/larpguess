@@ -79,7 +79,12 @@ up 99.0 $P && bad "update ran without asking" || { unchanged && ok "update: no t
 up 99.0 $P --source --yes && grep -- "-p $PWD/$d/pfx\$" $d/setup.args >/dev/null && ok "update --source runs setup.sh for this install" || bad "update --source"
 up 99.0 $P --yes && grep "the new build" $P >/dev/null && [ -x $P ] && ok "update installs the ready-made build" || bad "update build"
 fresh; pkg 99.0 1
-up 99.0 $P --yes && bad "broken build installed" || { unchanged && ok "a build that fails its self-test is not installed"; }
+up 99.0 $P --yes && [ -f $d/setup.args ] && cmp -s $L $P && ok "a build that fails its self-test falls back to source" || bad "fallback: broken build"
+fresh; rm -f $d/bin.tar.gz
+up 99.0 $P --yes && [ -f $d/setup.args ] && ok "no ready-made build falls back to source" || bad "fallback: no build"
+fresh; rm -f $d/src.tar.gz
+up 99.0 $P --yes && bad "update with nothing to download" || { unchanged && ok "nothing to download changes nothing"; }
+pack 99.0; fresh
 pkg 0.0.1 0
 up 99.0 $P --yes && bad "update downgraded" || { unchanged && ok "update refuses an older build"; }
 

@@ -259,7 +259,7 @@ Without `-k` or `LARPGUESS_KEY`, `hide` makes a public message (as `--public`). 
 
 Aliases: `up`
 
-`larpguess update` compares your version with `version.txt` on GitHub. If GitHub is newer, it asks, downloads the release build for your device (Termux arm64, Linux x86_64 or arm64), checks its signature and replaces the program. It needs `curl` and `tar`. `--source` downloads the signed source instead and runs `setup.sh`, which needs the build tools. `--yes` skips the question. On Windows it prints the download page.
+`larpguess update` compares your version with `version.txt` on GitHub. If GitHub is newer, it asks, downloads the release build for your device (Termux arm64, Linux x86_64 or arm64), checks that it runs and replaces the program. If there is no build for your device, or it can't be downloaded or run, it downloads the source instead and runs `setup.sh`, which needs the build tools. `--source` goes straight to the source. It needs `curl` and `tar`. Downloads use HTTPS; no signature or checksum is checked. `--yes` skips the question. On Windows it prints the download page.
 
 ## Cover formats
 

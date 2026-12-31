@@ -213,6 +213,17 @@ replace_program(const char *from, const char *dest)
 	return ok ? 0 : -1;
 }
 
+/* 1 when the ready-made program unpacked in src runs on this device */
+static int
+build_runs(const char *src)
+{
+	char prog[1200];
+	char *check[] = { prog, "selftest", NULL };
+
+	snprintf(prog, sizeof(prog), "%s/larpguess", src);
+	return chmod(prog, 0755) == 0 && run(check) == 0;
+}
+
 /* Install the unpacked release in src over the running program and the
  * helpers that sit next to it. NULL, or what went wrong. */
 static const char *
@@ -221,15 +232,12 @@ install_build(const char *src)
 	static const char *const extra[] = { "larpguess-histogram",
 	    "seek_script" };
 	char self[1024], from[1200], dest[1200], *slash;
-	char *check[] = { from, "selftest", NULL };
 	struct stat st;
 	size_t i;
 
 	if (!own_path(self, sizeof(self)))
 		return "can't tell where this program is installed";
 	snprintf(from, sizeof(from), "%s/larpguess", src);
-	if (chmod(from, 0755) != 0 || run(check) != 0)
-		return "the new build does not run on this device";
 	if (replace_program(from, self) != 0)
 		return "can't replace the program (no permission? try sudo)";
 	slash = strrchr(self, '/');
@@ -245,8 +253,9 @@ install_build(const char *src)
 }
 #endif
 
-/* `larp update`: install the newest release, ready-made or (--source) built
- * here. Downloads over HTTPS from the project's releases, and asks first
+/* `larp update`: install the newest release. Takes the ready-made build for
+ * this system, and builds from source when there is none that can be
+ * downloaded and run here, or with --source. Downloads over HTTPS from the project's releases, and asks first
  * unless yes is set. */
 void
 cmd_update(int yes, int from_source)
@@ -277,22 +286,22 @@ cmd_update(int yes, int from_source)
 	    latest, RELEASES_URL);
 	exit(0);
 #else
-	asset = "larpguess-source.tar.gz";
-	if (!from_source) {
 #ifdef PLATFORM
-		asset = "larpguess-" PLATFORM ".tar.gz";
+	asset = "larpguess-" PLATFORM ".tar.gz";
 #else
-		ui_err("there is no ready-made build for this system; use: "
-		    "larp update --source\n");
-		exit(1);
+	asset = NULL;
+	if (!from_source)
+		ui_info("no ready-made build for this system; building from "
+		    "source\n");
+	from_source = 1;
 #endif
-	}
-	snprintf(url, sizeof(url), "%s%s", DOWNLOAD_URL, asset);
 	if (from_source)
-		have_prefix = own_prefix(prefix, sizeof(prefix));
+		asset = "larpguess-source.tar.gz";
+	have_prefix = own_prefix(prefix, sizeof(prefix));
 	ui_print(stderr, "{b}%s -> %s{/}\nThis downloads %s from the project's "
 	    "releases and %s.\n", VERSION, latest, asset, from_source ?
-	    "builds and installs it" : "installs it over this copy");
+	    "builds and installs it" : "installs it over this copy, or builds "
+	    "from source if that can't work here");
 	if (!yes) {
 		if (!lg_isatty(STDIN_FILENO)) {
 			ui_err("add --yes to update without being asked\n");
@@ -315,9 +324,10 @@ cmd_update(int yes, int from_source)
 	snprintf(src, sizeof(src), "%s/src", dir);
 	snprintf(setup, sizeof(setup), "%s/setup.sh", src);
 	snprintf(vfile, sizeof(vfile), "%s/version.txt", src);
-	{
+	for (;;) {
 		char *get[] = { "curl", "-fSL", "--max-time", "300",
 		    "--max-filesize", "104857600", "-o", tarball, url, NULL };
+		char *clear[] = { "rm", "-rf", src, NULL };
 		char *mk[] = { "mkdir", src, NULL };
 		char *untar[] = { "tar", "-xzf", tarball, "-C", src,
 		    "--strip-components=1", NULL };
@@ -326,15 +336,18 @@ cmd_update(int yes, int from_source)
 
 		if (!have_prefix)
 			build[3] = NULL;	/* let setup.sh choose */
+		snprintf(url, sizeof(url), "%s%s", DOWNLOAD_URL, asset);
 		if (run(get) != 0) {
+			if (!from_source) {
+				ui_warn("can't download the ready-made build; "
+				    "building from source instead\n");
+				goto use_source;
+			}
 			run(rm);
 			ui_err("the download failed; nothing was changed\n");
-			if (!from_source)
-				ui_info("if the release has no build for your "
-				    "device, try: larp update --source\n");
 			exit(1);
 		}
-		if (run(mk) != 0 || run(untar) != 0) {
+		if (run(clear) != 0 || run(mk) != 0 || run(untar) != 0) {
 			run(rm);
 			ui_err("can't unpack the download; nothing was changed\n");
 			exit(1);
@@ -353,14 +366,20 @@ cmd_update(int yes, int from_source)
 				    "and setup.log are in %s\n", src);
 				exit(1);
 			}
+		} else if (!build_runs(src)) {
+			ui_warn("the ready-made build does not run on this "
+			    "device; building from source instead\n");
+			goto use_source;
 		} else if ((problem = install_build(src)) != NULL) {
 			run(rm);
 			ui_err("%s; nothing was changed\n", problem);
-			ui_info("you can build it here instead: larp update "
-			    "--source\n");
 			exit(1);
 		}
 		run(rm);
+		break;
+use_source:
+		from_source = 1;
+		asset = "larpguess-source.tar.gz";
 	}
 	ui_print(stdout, "{grn}{b}updated{/} to LarpGuess %s\n", fetched);
 	exit(0);

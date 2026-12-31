@@ -85,7 +85,7 @@ print_help(FILE *f, const char *progname)
 	help_opt(f, "info <file>...", "size, capacity and whether hidden data is visible");
 	help_opt(f, "clean <file>...", "wipe what LarpGuess hid in covers (see CLEANING)");
 	help_opt(f, "fingerprint <key.pub>", "show a public key's fingerprint");
-	help_opt(f, "update [--yes]", "install the newest release from GitHub");
+	help_opt(f, "update [--yes]", "install the newest release (builds it if needed)");
 	help_opt(f, "update --source", "the same, but compile it on this device");
 
 	help_opt(f, "scan <image>...", "look for a hidden message (uses -k key)");

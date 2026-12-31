@@ -196,7 +196,7 @@ Every command and option is described in [docs/DOCUMENTATION.md](docs/DOCUMENTAT
 | `info <file>...` | `i` | | Size, capacity and whether hidden data is visible |
 | `clean <file>...` | `cl` | | Remove hidden data; `-o <out>` keeps the original |
 | `fingerprint <key.pub>` | `fp` | | Show a public key's fingerprint |
-| `update` | `up` | | Install the newest release; `--source` compiles it here, `--yes` skips the question |
+| `update` | `up` | | Install the newest release, ready-made or else built from source; `--source` always builds, `--yes` skips the question |
 | `menu` | `m` | | Interactive menu (same as `-M`) |
 | `help` | `hp` | | Help (same as `-h`) |
 | `version` | `v` | | Version (same as `-V`) |
