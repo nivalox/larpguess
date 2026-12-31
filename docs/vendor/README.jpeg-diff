@@ -1,23 +1,23 @@
-The diff file for original JPEG library
----------------------------------------
+The diff files for the original JPEG library
+--------------------------------------------
 
-There are two files in /doc directory:
+These two files in docs/vendor/ are historical. They add the first version of
+the steganography hook to libjpeg 6b:
 
- - jpeg-6b-steg.diff: the original diff file used in the first version of
-   LarpGuess.
+ - jpeg-6b-steg.diff: the diff used in the first version of LarpGuess (OutGuess).
 
- - jpeg-6b-steg-newer.diff: the most recent diff file to make the original JPEG
-   library compliant with LarpGuess. After this change, the JPEG was renamed in
-   LarpGuess to jpeg-<version>-steg.
+ - jpeg-6b-steg-newer.diff: the same hook, redone in git format.
 
-The JPEG library (without changes) is available at https://www.ijg.org/files/.
-The tarball name for version 6b is jpegsrc.v6b.tar.gz (or jpegsr6b.zip).
+The bundled library now lives in src/jpeglib/ (it was src/jpeg-6b-steg/) and
+has changed more since. These diffs do not include the later security,
+portability and syntax changes. See src/jpeglib/README.md for the full list.
 
-To apply the diff used by LarpGuess to original JPEG library, you must use the
-patch command:
+The unmodified library is available at https://www.ijg.org/files/. The tarball
+for version 6b is jpegsrc.v6b.tar.gz (or jpegsr6b.zip). To add only the hook:
 
   cp jpeg-6b-steg-newer.diff <original-jpeg-directory>
   cd <original-jpeg-directory>
   patch -p1 < jpeg-6b-steg-newer.diff
 
- -- Joao Eriberto Mota Filho <eriberto@eriberto.pro.br>  Fri, 20 Aug 2021 14:14:53 -0300
+ -- Original note by Joao Eriberto Mota Filho <eriberto@eriberto.pro.br>,
+    20 Aug 2021; updated for LarpGuess.

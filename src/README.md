@@ -9,8 +9,8 @@
     carriers/     pnm, jpg, png, blob (one format family each)
     crypto/       arc, md5 (classic format), larp, strong, sig, ed25519
     util/         compat (platform), ui (colors, prompts), files
-    tools/        larp-histogram, seek_script
-    jpeg-6b-steg/ vendored libjpeg
+    tools/        larpguess-histogram, seek_script
+    jpeglib/      bundled, patched libjpeg 6b (see jpeglib/README.md)
 
 Calls go downward: main -> cli -> core -> carriers, crypto -> util.
 The next steps for this layout are in ../docs/REFACTOR.md.

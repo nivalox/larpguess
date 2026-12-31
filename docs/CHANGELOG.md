@@ -1,12 +1,21 @@
 # Update log
 
-## 0.7.3 - 2026-12-30
+## 0.7.5 - 2026-12-30
 
-- Added `larp update` to install the newest release.
-- `larp update --source` compiles it on your device instead.
+- Renamed `src/jpeg-6b-steg/` to `src/jpeglib/`.
+- Fixed security bugs in the bundled libjpeg (CVE-2013-6629, CVE-2013-6630,
+  CVE-2018-11212, CVE-2020-14152) and undefined behavior found by fuzzing.
+- Updated old C syntax in the bundled libjpeg.
+- Editing a bundled libjpeg file now rebuilds the library.
+- File formats are unchanged.
+- New Year theme in the README, and new folder READMEs.
+
+## 0.7.3 - 2026-12-29
+
+- `larp update` installs the ready-made build for your device; `--source` compiles it instead.
+- A GitHub workflow builds and publishes releases.
+- Added `larp update` to install the newest version from GitHub.
 - An outdated version now says so next to the version number, in `--version`, help and the menu.
-- Added Update to the interactive menu.
-- GitHub now builds and publishes releases when the version changes.
 
 ## 0.7.2 - 2026-12-27
 

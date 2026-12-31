@@ -45,10 +45,11 @@
 #include "config.h"
 #include "larpguess.h"
 #include "pnm.h"
-#include "jpeg-6b-steg/jpeglib.h"
+#include "jpeglib/jpeglib.h"
+#include "jpeglib/jsteg.h"
 #include "jpg.h"
 
-#include "jpeg-6b-steg/jmorecfg.h"
+#include "jpeglib/jmorecfg.h"
 
 void jpeg_dummy_dest (j_compress_ptr cinfo);
 

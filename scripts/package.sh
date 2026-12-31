@@ -8,7 +8,7 @@ CC=${CC:-cc}
 ver=$(tr -d ' \r\n' < version.txt)
 name=larpguess-$ver-$platform
 out=dist/$name
-J=src/jpeg-6b-steg
+J=src/jpeglib
 rm -rf "$out"; mkdir -p "$out" dist/obj
 printf '#define VERSION "%s"\n#define HAVE_MMAP 1\n' "$ver" > dist/obj/config.h
 [ -f $J/jconfig.h ] || cp $J/jconfig.cfg $J/jconfig.h
@@ -22,6 +22,7 @@ cp src/tools/seek_script scripts/install.sh LICENSE LICENSE.outguess docs/vendor
 cp -R extras/completions "$out/"
 cp version.txt "$out/"			# larp update checks it
 cp $J/README "$out/README.libjpeg"
+cp $J/README.md "$out/README.jpeglib.md"	# lists our changes to libjpeg
 # same source and compiler -> same tarball: fixed order, owner and time
 if tar --version 2>/dev/null | grep -q GNU; then
     epoch=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 0)}

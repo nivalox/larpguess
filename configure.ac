@@ -18,7 +18,7 @@ AC_PROG_MAKE_SET
 AC_PROG_RANLIB
 
 # Check for jconfig.h in jpeg dir
-jpegdir="src/jpeg-6b-steg"
+jpegdir="src/jpeglib"
 
 AC_ARG_WITH([generic-jconfig],
             [AS_HELP_STRING([--with-generic-jconfig],

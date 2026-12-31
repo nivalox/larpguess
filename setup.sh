@@ -135,7 +135,7 @@ if [ -t 1 ] && [ "${TERM:-dumb}" != dumb ]; then FANCY=1; else FANCY=0; fi
 # Rough number of objects `make` will compile, used to scale the compile bar.
 count_make_objects() {
     local n=0 f
-    for f in src/*.c src/*/*.c src/jpeg-6b-steg/j*.c; do [ -f "$f" ] && n=$((n + 1)); done
+    for f in src/*.c src/*/*.c src/jpeglib/j*.c; do [ -f "$f" ] && n=$((n + 1)); done
     echo $((n > 0 ? n : 60))
 }
 

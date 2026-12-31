@@ -1,8 +1,8 @@
-# 🎄 LarpGuess 🎄
+# 🎆 LarpGuess 🎆
 
-<p align="center"><b>🎅 Merry Christmas! 🎁</b></p>
+<p align="center"><b>🥂 Happy New Year! 🎇</b></p>
 
-<p align="center"><img src="docs/assets/larpmas.png" alt="LarpGuess icon" width="180"></p>
+<p align="center"><img src="docs/assets/newlarp.png" alt="LarpGuess New Year icon" width="220"></p>
 
 LarpGuess hides messages and files inside images, text, audio and video. It is a
 fork of [OutGuess](https://github.com/resurrecting-open-source-projects/outguess)
@@ -20,7 +20,7 @@ Windows builds and precompiled downloads.
 [Development](#development) |
 [License](#-license)
 
-## 🎁 Installation
+## 🎉 Installation
 
 ### Windows installer
 
@@ -151,10 +151,10 @@ sudo make install    # or: make install prefix="$HOME/.local"
 ```
 
 The bundled libjpeg needs a `jconfig.h`. `./configure` creates it from
-`src/jpeg-6b-steg/jconfig.cfg` for you (the `--with-generic-jconfig` switch is
+`src/jpeglib/jconfig.cfg` for you (the `--with-generic-jconfig` switch is
 still accepted for compatibility but is no longer needed). If you want a custom
-one, pick a template (`head -n 1 src/jpeg-6b-steg/jconfig.*`), copy it to
-`src/jpeg-6b-steg/jconfig.h` and edit it *after* `./configure`.
+one, pick a template (`head -n 1 src/jpeglib/jconfig.*`), copy it to
+`src/jpeglib/jconfig.h` and edit it *after* `./configure`.
 
 LarpGuess has been tested on OpenBSD, Linux (x86-64 and aarch64), Android
 (Termux), Solaris and AIX.
@@ -169,7 +169,7 @@ LarpGuess has been tested on OpenBSD, Linux (x86-64 and aarch64), Android
 or `make uninstall prefix=<where you installed>`. Any PATH line added to your
 shell rc file is left in place (it is harmless).
 
-## ⛄ Quick start
+## 🥂 Quick start
 
 ```sh
 larpguess hide -k "passphrase" secret.txt cover.jpg out.jpg
@@ -182,7 +182,7 @@ Without `-k`, `hide` makes a **public** message that anyone with LarpGuess can
 read. After installing, `larp` works in place of `larpguess`. From an uninstalled
 build, run `src/larpguess`.
 
-## 🔔 Usage
+## 🎇 Usage
 
 Every command and option is described in [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md).
 
@@ -606,7 +606,7 @@ larpguess/
 │   ├── crypto/          keys, encryption, signatures
 │   ├── util/            files, terminal colors, platform differences
 │   ├── tools/           larpguess-histogram, seek_script
-│   └── jpeg-6b-steg/    bundled libjpeg
+│   └── jpeglib/         bundled libjpeg
 ├── tests/               `make check`; compat/ holds files from 0.6.8.5
 ├── docs/                usage, changelog, threat model, plans
 │   ├── assets/          icons
@@ -650,7 +650,7 @@ Attributions can also be found in the sources.
 * Markus Kuhn's Stirmark software,
   see [docs/vendor/STIRMARK-README](docs/vendor/STIRMARK-README)
 * the Independent JPEG Group's JPEG software,
-  see [src/jpeg-6b-steg/README](src/jpeg-6b-steg/README)
+  see [src/jpeglib/README.md](src/jpeglib/README.md)
 * the Arc4 random number generator for OpenBSD, (C) 1996 by
   David Mazieres <dm@lcs.mit.edu>
 * free MD5 code by Colin Plumb
@@ -667,10 +667,11 @@ Special thanks to:
 
 This product includes software developed by Niels Provos.
 
-LarpGuess needs a modified libjpeg 6b, bundled in `src/jpeg-6b-steg/`. The
-original is at https://www.ijg.org/files/ and the changes are in `docs/`.
+LarpGuess needs a modified libjpeg 6b, bundled in `src/jpeglib/`. The
+original is at https://www.ijg.org/files/ and the changes are listed in
+[src/jpeglib/README.md](src/jpeglib/README.md).
 
-## 🎄 License
+## ✨ License
 
 New work is under the [BSD 2-Clause License](LICENSE). Code inherited from
 OutGuess keeps its [original terms](LICENSE.outguess).

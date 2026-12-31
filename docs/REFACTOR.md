@@ -53,4 +53,4 @@ risk, because it decides which format is written and which keys are tried.
 ## Order
 
 3, 4, 5, then 6 and 7. Grouping the tests into folders can happen any time. Stop after any pass; each leaves a working tree.
-Do not reformat or rename during a move, and leave `jpeg-6b-steg/` alone.
+Do not reformat or rename during a move, and leave `jpeglib/` alone.

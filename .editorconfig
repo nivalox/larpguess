@@ -15,6 +15,6 @@ indent_style = tab
 [*.{cmd,iss}]
 end_of_line = crlf
 
-[src/jpeg-6b-steg/**]
+[src/jpeglib/**]
 indent_style = unset
 insert_final_newline = unset

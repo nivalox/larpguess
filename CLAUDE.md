@@ -32,7 +32,7 @@ still works.
   `CFLAGS='-O0 -g -funsigned-char -fsanitize=address,undefined' ./setup.sh -n -c`.
 - Needs: a C compiler, `make`, `autoconf`, `automake`. CI (`.github/workflows/full-check.yml`; `build.yml` covers Windows and release files)
   does build via `setup.sh`, `make clean`, rebuild, install/uninstall, `make check`.
-- `configure` copies `src/jpeg-6b-steg/jconfig.cfg` to `jconfig.h` (git-ignored, generated).
+- `configure` copies `src/jpeglib/jconfig.cfg` to `jconfig.h` (git-ignored, generated).
 - The bundled libjpeg is built through `src/Makefile.am` (`makefile.ansi`) with the
   compiler passed in as `CC`, so `-std=gnu23` etc. propagate to it.
 - Tests run from `tests/` and call `../src/larpguess`; they embed `message.txt` into the
@@ -51,7 +51,7 @@ still works.
 | `src/carriers/` | `pnm`, `jpg`, `png` (own inflate/deflate), `blob` (txt/md zero-width characters, mp3 APEv2 item, mp4-family `free` box) |
 | `src/crypto/` | `arc`, `md5` (classic format), `larp` (`--lo`, and sealing for `--strong`), `strong` (Argon2id, ChaCha20-Poly1305), `sig`, `ed25519` |
 | `src/util/` | `compat` (all POSIX/Windows differences; the only place for `windows.h`), `ui` (colors, prompts, banner), `files` (mapping, temp files, safe output), `err`, `getopt_compat` |
-| `src/tools/`, `src/jpeg-6b-steg/` | Helper programs; vendored, patched IJG libjpeg 6b |
+| `src/tools/`, `src/jpeglib/` | Helper programs; vendored, patched IJG libjpeg 6b (changes listed in `src/jpeglib/README.md`) |
 | `tests/` | `make check`. `compat/` holds files made by 0.6.8.5 and 0.7.0 |
 | `docs/` | Documentation, changelog, threat model, refactor plan; `assets/` icons; `vendor/` third-party notes and licences |
 | `extras/man/`, `extras/completions/` | Man pages (`create-man.sh` regenerates from `.txt`); bash, zsh, fish |
@@ -106,7 +106,7 @@ still works.
   `-Wabsolute-value`, `-Wunused-result`). Prefer fixing types over adding casts; use a cast
   only at a genuine bytes-vs-string boundary.
 - Vendored libjpeg: keep edits minimal and behavior-preserving, and record them
-  here. 0.7.1 added `LEFT_SHIFT` (`jpegint.h`) for signed shifts, unsigned shifts
+  in `src/jpeglib/README.md`. 0.7.1 added `LEFT_SHIFT` (`jpegint.h`) for signed shifts, unsigned shifts
   of the bit buffers (`jdhuff.c`, `jchuff.c`), and a table-number check before
   indexing in `jdmarker.c`.
 - `ui_print` style tags (`{grn}`, `{/}`, ...) are dropped when output is not a color
@@ -139,5 +139,8 @@ layout, components, loader), `assets/js/` (loader, copy, reveal, demo).
 Holiday themes (3 days either side of the day): `website/assets/js/holiday.js` with `holiday.css`, and `holiday_today()` in `src/util/ui.c`. Keep the two lists in step. Preview with `?holiday=halloween` or `LARPGUESS_DATE=2027-10-31`. The README greeting is edited by hand.
 
 `docs/assets/larpmas.png` is the Christmas icon. The website swaps to it in `holiday.js`; the README uses it until changed by hand.
+
+`docs/assets/newlarp.png` is the New Year icon; only the README uses it. After the
+holiday, change the README greeting, icon and emoji back by hand.
 
 `docs/assets/icon.png` (normal) and `docs/assets/larpmas.png` (Christmas) must both stay. Copies live in `website/assets/img/`, and both are listed in `Makefile.am`.

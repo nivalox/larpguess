@@ -21,7 +21,7 @@ dist_zshcomp_DATA = extras/completions/_larpguess
 fishcompdir = $(datadir)/fish/vendor_completions.d
 dist_fishcomp_DATA = extras/completions/larpguess.fish
 
-EXTRA_DIST = docs/assets/icon.png docs/assets/larpmas.png scripts/package.sh scripts/install.sh LICENSE.outguess version.txt docs/CHANGELOG.md docs/THREAT-MODEL.md docs/REFACTOR.md .editorconfig docs/CONTRIBUTING.md docs/DOCUMENTATION.md windows/build-windows.cmd \
+EXTRA_DIST = docs/assets/icon.png docs/assets/larpmas.png docs/assets/newlarp.png scripts/package.sh scripts/install.sh LICENSE.outguess version.txt docs/CHANGELOG.md docs/THREAT-MODEL.md docs/REFACTOR.md .editorconfig docs/CONTRIBUTING.md docs/DOCUMENTATION.md windows/build-windows.cmd \
              windows/config.h windows/run-tests.cmd \
              docs/RELEASING.md docs/vendor/LICENSE.golay docs/vendor/README.jpeg-diff \
              docs/vendor/STIRMARK-README extras/man/larpguess.txt extras/man/seek_script.txt \
@@ -32,6 +32,6 @@ distclean-local:
 	rm -rf autom4te.cache \
                conf[a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9]
 	rm -f  aclocal.m4 compile config.* configure depcomp install-sh \
-               Makefile.in missing src/Makefile.in src/jpeg-6b-steg/config.log \
-               src/jpeg-6b-steg/config.status src/jpeg-6b-steg/jconfig.h test-driver \
+               Makefile.in missing src/Makefile.in src/jpeglib/config.log \
+               src/jpeglib/config.status src/jpeglib/jconfig.h test-driver \
                tests/Makefile.in

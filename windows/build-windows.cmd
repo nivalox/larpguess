@@ -39,7 +39,7 @@ if not defined CC (
     exit /b 1
 )
 
-set "JD=src\jpeg-6b-steg"
+set "JD=src\jpeglib"
 if not exist "%JD%\jconfig.h" (
     copy /y "%JD%\jconfig.cfg" "%JD%\jconfig.h" >nul || (
         echo error: could not create %JD%\jconfig.h
